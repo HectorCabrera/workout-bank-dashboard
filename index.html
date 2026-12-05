@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070B10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Oblivion-inspired isometric and animalistic exercise bank explorer and 3-day weekly workout builder with ulnar-nerve safety modifications." />
+  <title>TET // KINETIC — Workout Builder Dashboard</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP COMMAND HUD -->
+    <header class="hud-frame hud-topbar" role="banner">
+      <div class="brand-cluster">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <polygon points="16,3 29,16 16,29 3,16" stroke="#4FD1F9" stroke-width="1.6" fill="rgba(79,209,249,0.08)" />
+            <polygon points="16,8 24,16 16,24 8,16" stroke="#F0F6FC" stroke-width="1.2" opacity="0.85" />
+            <circle cx="16" cy="16" r="2.6" fill="#FF8A2B" />
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <div class="brand-name">TET <span class="slash">//</span> KINETIC</div>
+          <div class="brand-sub">ISOMETRIC &amp; ANIMALISTIC PROTOCOL // LIGHT TABLE 49</div>
+        </div>
+      </div>
+
+      <nav class="workspace-switcher" aria-label="Workspace Layout Mode">
+        <button type="button" class="mode-btn active" data-layout-mode="split">Split Table</button>
+        <button type="button" class="mode-btn" data-layout-mode="bank">Bank Only</button>
+        <button type="button" class="mode-btn" data-layout-mode="weekly">3-Day Board</button>
+        <button type="button" class="mode-btn" data-layout-mode="session">Session</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" id="btnAddExercise" class="btn btn-primary" title="Add a new exercise to the bank">
+          <span>+ Add Exercise</span>
+        </button>
+        <button type="button" id="btnImportCsv" class="btn" title="Import exercises from CSV">
+          <span>Import CSV</span>
+        </button>
+        <button type="button" id="btnExportCsv" class="btn" title="Export current bank to CSV">
+          <span>Export CSV</span>
+        </button>
+        <button type="button" id="btnInstallPwa" class="btn btn-amber" hidden title="Install on Android Home Screen">
+          <span>Install App</span>
+        </button>
+        <button type="button" id="btnSystemModal" class="sync-pill" title="Local storage status & reset options">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="syncStatusText">Local Synced</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- PROGRESSION CONTROL: UNLOCKED TIERS -->
+    <section class="hud-frame progression-bar" aria-label="Progression Control — Unlocked Tiers">
+      <div class="progression-meta">
+        <span class="micro-label">SYS // PROGRESSION CONTROL</span>
+        <div class="progression-title">Unlocked Tiers</div>
+      </div>
+
+      <div class="tier-switches" id="tierSwitches" role="group" aria-label="Toggle unlocked exercise tiers">
+        <!-- Rendered by app.js -->
+      </div>
+
+      <div class="progression-telemetry">
+        <div class="telemetry-stat" id="progressionTelemetryText">ACCESSIBLE: <strong>8</strong> / 26</div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progressionFill" style="width: 31%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN LIGHT TABLE WORKSPACE -->
+    <main class="workspace" id="workspace" data-mobile-tab="bank">
+      <!-- LEFT PANE: EXERCISE BANK EXPLORER -->
+      <section class="hud-frame pane bank-pane" aria-label="Exercise Bank Explorer">
+        <div class="pane-header">
+          <div class="pane-heading">
+            <span class="micro-label">SEC // 01 — DATABASE</span>
+            <h1 class="pane-title">
+              Exercise Bank Explorer
+              <span class="count-chip" id="bankCountChip">0 / 0</span>
+            </h1>
+          </div>
+          <button type="button" id="btnResetFilters" class="btn btn-sm btn-ghost">Reset Filters</button>
+        </div>
+
+        <div class="filter-console">
+          <div class="search-row">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                type="search"
+                id="searchInput"
+                class="input-field"
+                placeholder="Search exercise, primary focus, gear, or ulnar-nerve mod..."
+                autocomplete="off"
+                aria-label="Search exercise bank"
+              />
+              <button type="button" id="btnClearSearch" class="search-clear" aria-label="Clear search" hidden>&times;</button>
+            </div>
+          </div>
+
+          <div class="filter-groups">
+            <div class="filter-row">
+              <span class="filter-row-label">Tier</span>
+              <div class="chip-group" id="filterTierChips" role="group" aria-label="Filter by Tier"></div>
+            </div>
+            <div class="filter-row">
+              <span class="filter-row-label">Type</span>
+              <div class="chip-group" id="filterTypeChips" role="group" aria-label="Filter by Type"></div>
+            </div>
+            <div class="filter-row">
+              <span class="filter-row-label">Gear</span>
+              <div class="chip-group" id="filterGearChips" role="group" aria-label="Filter by Gear"></div>
+            </div>
+            <div class="filter-row">
+              <span class="filter-row-label">Focus</span>
+              <div class="chip-group" id="filterFocusChips" role="group" aria-label="Filter by Primary Focus"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="sealedBanner" class="sealed-banner" hidden></div>
+
+        <div class="bank-list" id="bankList" role="list" aria-live="polite">
+          <!-- Exercise cards rendered by app.js -->
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: 3-DAY WEEKLY WORKOUT BUILDER -->
+      <section class="hud-frame pane builder-pane" aria-label="3-Day Weekly Workout Builder">
+        <div class="pane-header">
+          <div class="pane-heading">
+            <span class="micro-label">SEC // 02 — PROTOCOL SCHEDULER</span>
+            <h2 class="pane-title">
+              3-Day Weekly Builder
+              <span class="count-chip" id="weeklyTotalChip">0 MOVES</span>
+            </h2>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="btnStarterPlan" class="btn btn-sm" title="Populate a balanced Beginner 3-day starter routine">Starter Plan</button>
+            <button type="button" id="btnClearWeek" class="btn btn-sm btn-ghost" title="Clear all 3 workout days">Clear Week</button>
+          </div>
+        </div>
+
+        <div class="weekly-summary-strip" id="weeklySummaryStrip">
+          <div class="weekly-kpis">
+            <div class="kpi-item">
+              <span class="micro-label">Weekly Exercises</span>
+              <span class="kpi-val"><span class="accent" id="kpiTotalEx">0</span></span>
+            </div>
+            <div class="kpi-item">
+              <span class="micro-label">Total Sets</span>
+              <span class="kpi-val"><span class="accent" id="kpiTotalSets">0</span></span>
+            </div>
+            <div class="kpi-item">
+              <span class="micro-label">Weekly Mix (ISO / ANI)</span>
+              <span class="kpi-val" id="kpiWeeklyMix">—</span>
+            </div>
+          </div>
+          <span class="micro-label">DRAG CARDS OR CLICK +D1 / +D2 / +D3</span>
+        </div>
+
+        <!-- Mobile Segmented Day Switcher -->
+        <div class="mobile-day-tabs" id="mobileDayTabs" role="tablist" aria-label="Select Workout Day">
+          <button type="button" class="mobile-day-tab active" data-mobile-day="day1" role="tab" aria-selected="true">Day 1 <span class="mono" id="mobDay1Cnt">(0)</span></button>
+          <button type="button" class="mobile-day-tab" data-mobile-day="day2" role="tab" aria-selected="false">Day 2 <span class="mono" id="mobDay2Cnt">(0)</span></button>
+          <button type="button" class="mobile-day-tab" data-mobile-day="day3" role="tab" aria-selected="false">Day 3 <span class="mono" id="mobDay3Cnt">(0)</span></button>
+        </div>
+
+        <!-- 3-Day Columns -->
+        <div class="weekly-board" id="weeklyBoard">
+          <!-- Day 1, Day 2, Day 3 rendered by app.js -->
+        </div>
+      </section>
+
+      <!-- SESSION TRACKER & CHRONOMETER PANE -->
+      <section class="hud-frame pane session-pane" id="sessionPane" aria-label="Session Progression & Chronometer">
+        <div class="pane-header">
+          <div class="pane-heading">
+            <span class="micro-label">SEC // 03 — LIVE EXECUTION &amp; TELEMETRY</span>
+            <h2 class="pane-title">
+              Session Progression
+              <span class="count-chip" id="sessionProgressChip">0 / 0 SETS</span>
+            </h2>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="btnSessionGoBuilder" class="btn btn-sm">Edit Week</button>
+            <button type="button" id="btnResetSessionProgress" class="btn btn-sm btn-ghost">Reset Progress</button>
+          </div>
+        </div>
+
+        <!-- Day Selector from Current Week -->
+        <div class="session-day-selector" id="sessionDaySelector" role="tablist" aria-label="Select workout from current week">
+          <!-- Rendered by app.js -->
+        </div>
+
+        <div class="session-grid">
+          <!-- Left: Chronometer HUD -->
+          <div class="chrono-column">
+            <div class="chrono-card" id="chronoCard">
+              <div class="chrono-card-head">
+                <span class="micro-label">SYS // CHRONOMETER</span>
+                <span class="chrono-status-badge" id="chronoStatusBadge">STANDBY</span>
+              </div>
+
+              <div class="chrono-dial-wrap">
+                <svg class="chrono-dial" viewBox="0 0 200 200" aria-hidden="true">
+                  <circle class="dial-track" cx="100" cy="100" r="86" />
+                  <!-- 10-second pre-roll warning arc (50s -> 60s = last 1/6 of circle) -->
+                  <circle class="dial-preroll-zone" cx="100" cy="100" r="86" stroke-dasharray="90.06 540.35" stroke-dashoffset="-450.29" />
+                  <circle class="dial-progress" id="chronoRingProgress" cx="100" cy="100" r="86" stroke-dasharray="540.35" stroke-dashoffset="540.35" />
+                </svg>
+                <div class="chrono-readout-center">
+                  <div class="chrono-time mono" id="chronoTimeDisplay" aria-live="off">00:00.0</div>
+                  <div class="chrono-sub-alert mono" id="chronoSubAlert">NEXT ROLL: 60s</div>
+                </div>
+              </div>
+
+              <div class="chrono-controls">
+                <button type="button" id="btnChronoStart" class="btn btn-primary chrono-btn">Start</button>
+                <button type="button" id="btnChronoStop" class="btn btn-amber chrono-btn" disabled>Stop</button>
+                <button type="button" id="btnChronoReset" class="btn chrono-btn">Reset</button>
+              </div>
+
+              <div class="chrono-audio-row">
+                <button type="button" id="btnChronoMute" class="btn btn-sm" aria-pressed="false">Beep: ON</button>
+                <button type="button" id="btnChronoTestBeep" class="btn btn-sm btn-ghost">Test Beep</button>
+              </div>
+              <div class="chrono-note micro-label">AUDIO CUE: BEEPS 10s BEFORE EACH MINUTE ROLL (:50–:59) + CHIME ON :00</div>
+            </div>
+
+            <!-- Selected Workout Equipment & Mix Quick Reference -->
+            <div class="session-brief-card" id="sessionBriefCard">
+              <!-- Rendered by app.js -->
+            </div>
+          </div>
+
+          <!-- Right: Workout Progression Checklist -->
+          <div class="session-workout-column">
+            <div class="session-progress-bar-wrap">
+              <div class="session-progress-meta">
+                <span class="micro-label" id="sessionSelectedDayLabel">ACTIVE PROTOCOL</span>
+                <span class="mono" style="font-size:12px;" id="sessionPctLabel">0% COMPLETE</span>
+              </div>
+              <div class="progress-track" style="width:100%; height:6px;">
+                <div class="progress-fill" id="sessionProgressFill" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div class="session-exercise-list" id="sessionExerciseList" role="list">
+              <!-- Rendered by app.js -->
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MOBILE / ANDROID BOTTOM NAV -->
+  <nav class="mobile-nav" aria-label="Mobile Navigation">
+    <button type="button" class="mobile-nav-btn active" data-mobile-nav="bank">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="4"></rect>
+        <rect x="3" y="10" width="18" height="4"></rect>
+        <rect x="3" y="16" width="18" height="4"></rect>
+      </svg>
+      <span>Bank</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-nav="weekly">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16"></rect>
+        <line x1="9" y1="4" x2="9" y2="20"></line>
+        <line x1="15" y1="4" x2="15" y2="20"></line>
+      </svg>
+      <span>Weekly (<span id="mobNavWeeklyCnt">0</span>)</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-nav="session">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="12" cy="13" r="8"></circle>
+        <polyline points="12 9 12 13 15 15"></polyline>
+        <line x1="9" y1="2" x2="15" y2="2"></line>
+      </svg>
+      <span>Session</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" id="mobNavSystem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"></path>
+      </svg>
+      <span>Data</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: ADD / EDIT EXERCISE -->
+  <div class="modal-backdrop" id="exerciseModal" role="dialog" aria-modal="true" aria-labelledby="exerciseModalTitle">
+    <div class="modal hud-frame">
+      <div class="modal-header">
+        <div>
+          <span class="micro-label">BANK // RECORD EDITOR</span>
+          <h2 class="modal-title" id="exerciseModalTitle">Add Exercise</h2>
+        </div>
+        <button type="button" class="btn btn-icon btn-ghost" data-close-modal="exerciseModal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="exerciseForm">
+        <input type="hidden" id="exId" />
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label class="form-label" for="exName">Exercise Name <span class="req">*</span></label>
+              <input type="text" id="exName" class="input-field" required placeholder="e.g., Straight-Arm Scapular Hold" />
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="exTier">Tier <span class="req">*</span></label>
+              <select id="exTier" class="input-field" required>
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Complex">Complex</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="exType">Type <span class="req">*</span></label>
+              <select id="exType" class="input-field" required>
+                <option value="Isometric">Isometric</option>
+                <option value="Animalistic">Animalistic</option>
+                <option value="Animalistic / Isometric">Animalistic / Isometric</option>
+              </select>
+            </div>
+
+            <div class="form-field full">
+              <label class="form-label" for="exTierDesc">Tier Description</label>
+              <input type="text" id="exTierDesc" class="input-field" placeholder="e.g., Sedentary Baseline" />
+            </div>
+
+            <div class="form-field full">
+              <label class="form-label" for="exFocus">Primary Focus <span class="req">*</span></label>
+              <input type="text" id="exFocus" class="input-field" required placeholder="e.g., Core & shoulder endurance" />
+            </div>
+
+            <div class="form-field full">
+              <label class="form-label" for="exGear">Gear Options <span class="req">*</span></label>
+              <input type="text" id="exGear" class="input-field" required placeholder="e.g., Mat, push-up handles" />
+              <div class="helper-chips" id="gearQuickPick">
+                <button type="button" class="filter-chip" data-add-gear="None">+ None</button>
+                <button type="button" class="filter-chip" data-add-gear="Mat">+ Mat</button>
+                <button type="button" class="filter-chip" data-add-gear="Push-up handles">+ Push-up handles</button>
+                <button type="button" class="filter-chip" data-add-gear="Yoga blocks">+ Yoga blocks</button>
+                <button type="button" class="filter-chip" data-add-gear="Kettlebell">+ Kettlebell</button>
+                <button type="button" class="filter-chip" data-add-gear="Resistance bar">+ Resistance bar</button>
+              </div>
+            </div>
+
+            <div class="form-field full">
+              <label class="form-label" for="exUlnar">Ulnar-Nerve Modification <span class="req">*</span></label>
+              <textarea id="exUlnar" class="input-field" required placeholder="Describe straight-arm, neutral-wrist, or elbow-unloading protocol..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="exerciseModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveExercise">Save Exercise</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT CSV -->
+  <div class="modal-backdrop" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal hud-frame">
+      <div class="modal-header">
+        <div>
+          <span class="micro-label">DATA // CSV INGESTION</span>
+          <h2 class="modal-title" id="importModalTitle">Import Exercise Bank CSV</h2>
+        </div>
+        <button type="button" class="btn btn-icon btn-ghost" data-close-modal="importModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="import-dropzone">
+          <span class="micro-label">EXPECTED COLUMNS: Tier, Tier Description, Exercise, Type, Primary Focus, Gear Options, Ulnar-Nerve Modification</span>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" class="input-field" />
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">Import Mode</span>
+          <div class="radio-group">
+            <label class="radio-card">
+              <input type="radio" name="importMode" value="replace" checked />
+              <div>
+                <strong class="mono" style="font-size:11px;">REPLACE BANK</strong>
+                <div style="font-size:12px; color:var(--text-secondary);">Replace current bank with rows from CSV file.</div>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="importMode" value="merge" />
+              <div>
+                <strong class="mono" style="font-size:11px;">MERGE &amp; UPDATE</strong>
+                <div style="font-size:12px; color:var(--text-secondary);">Update matching exercise names and append new rows.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="importPreview" class="micro-label" style="color:var(--cyan-bright);"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="importModal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmImport" disabled>Import Rows</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SYSTEM / LOCAL STORAGE & ANDROID INFO -->
+  <div class="modal-backdrop" id="systemModal" role="dialog" aria-modal="true" aria-labelledby="systemModalTitle">
+    <div class="modal hud-frame">
+      <div class="modal-header">
+        <div>
+          <span class="micro-label">SYS // LOCAL PERSISTENCE &amp; ANDROID</span>
+          <h2 class="modal-title" id="systemModalTitle">System &amp; Storage Control</h2>
+        </div>
+        <button type="button" class="btn btn-icon btn-ghost" data-close-modal="systemModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0; color:var(--text-secondary);">
+          All changes to your exercise bank, unlocked tiers, and 3-day weekly plan are saved automatically to your browser's <code class="mono">localStorage</code>. No account or server is required.
+        </p>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnSysExport" class="btn btn-primary">Export CSV Backup</button>
+          <button type="button" id="btnSysImport" class="btn">Import CSV</button>
+          <button type="button" id="btnResetBankDefault" class="btn btn-amber">Restore Default 26-Row CSV</button>
+          <button type="button" id="btnFactoryReset" class="btn btn-danger">Reset All Local Data</button>
+        </div>
+
+        <div class="ulnar-box" style="border-left-color: var(--cyan); background: rgba(79,209,249,0.08); border-color: rgba(79,209,249,0.22);">
+          <div class="ulnar-label" style="color: var(--cyan-bright);">Android Device Deployment</div>
+          <div class="ulnar-text" style="color: var(--text-secondary);">
+            Open this app in Chrome on Android and tap <strong>Menu (⋮) → Add to Home screen / Install App</strong> for full-screen offline use. Service Worker offline caching is active. See <code class="mono">ANDROID_DEPLOY.md</code> for Capacitor APK packaging.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="systemModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST REGION -->
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
+

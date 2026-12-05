@@ -1,0 +1,14 @@
+{
+  "appId": "com.tetkinetic.workoutbuilder",
+  "appName": "TET KINETIC",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#070B10",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
+

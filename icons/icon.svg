@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#112233"/>
+      <stop offset="100%" stop-color="#070B10"/>
+    </radialGradient>
+    <linearGradient id="cyanStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6CE5FF"/>
+      <stop offset="100%" stop-color="#2299CC"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bgGlow)"/>
+  <!-- Architectural grid rings -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#4FD1F9" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="10 8"/>
+  <circle cx="256" cy="256" r="146" fill="none" stroke="#4FD1F9" stroke-opacity="0.45" stroke-width="2.5"/>
+  <!-- Corner registration brackets -->
+  <path d="M72 116 V72 H116 M396 72 H440 V116 M72 396 V440 H116 M396 440 H440 V396" fill="none" stroke="#F0F6FC" stroke-opacity="0.55" stroke-width="4"/>
+  <!-- TET inverted geometric prism / kinetic core -->
+  <polygon points="256,112 378,256 256,400 134,256" fill="#0C1724" fill-opacity="0.88" stroke="url(#cyanStroke)" stroke-width="6"/>
+  <polygon points="256,158 338,256 256,354 174,256" fill="none" stroke="#F0F6FC" stroke-opacity="0.8" stroke-width="3"/>
+  <!-- Crosshairs -->
+  <line x1="256" y1="74" x2="256" y2="132" stroke="#4FD1F9" stroke-width="3"/>
+  <line x1="256" y1="380" x2="256" y2="438" stroke="#4FD1F9" stroke-width="3"/>
+  <line x1="74" y1="256" x2="132" y2="256" stroke="#4FD1F9" stroke-width="3"/>
+  <line x1="380" y1="256" x2="438" y2="256" stroke="#4FD1F9" stroke-width="3"/>
+  <!-- Amber diagnostic pulse core -->
+  <circle cx="256" cy="256" r="24" fill="#FF8A2B"/>
+  <circle cx="256" cy="256" r="10" fill="#070B10"/>
+</svg>
+
