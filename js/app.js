@@ -11,9 +11,11 @@ import {
 } from './csv.js';
 import { SEED_CSV_TEXT } from './seed-data.js';
 import {
+  ALL_DAY_KEYS,
   createDefaultUnlockedTiers,
   createDefaultWeekly,
   createDefaultSession,
+  createDefaultHistory,
   loadSavedBank,
   saveBank,
   loadUnlockedTiers,
@@ -22,6 +24,8 @@ import {
   saveWeekly,
   loadSessionState,
   saveSessionState,
+  loadHistory,
+  saveHistory,
   loadUiPrefs,
   saveUiPrefs,
   clearAllSavedData
@@ -37,6 +41,13 @@ import {
   matchesFocusMode,
   generateWeeklyPlan
 } from './generator.js';
+import {
+  getTodayIso,
+  formatDisplayDate,
+  getIntensityLevel,
+  buildYearGrid,
+  computeTrackerStats
+} from './tracker.js';
 
 // ============================================================================
 // Application State
@@ -46,6 +57,7 @@ const state = {
   unlockedTiers: createDefaultUnlockedTiers(),
   weekly: createDefaultWeekly(),
   session: createDefaultSession(),
+  history: createDefaultHistory(),
   filters: {
     search: '',
     tiers: new Set(),
@@ -56,7 +68,8 @@ const state = {
   ui: {
     layoutMode: 'split',
     mobileTab: 'bank',
-    mobileDay: 'day1'
+    mobileDay: 'day1',
+    theme: 'dark'
   },
   pendingImport: null,
   armedDeleteId: null,
@@ -74,10 +87,17 @@ const state = {
   timer: {
     activeUid: null,
     holdOverrideSec: null
+  },
+  tracker: {
+    year: new Date().getFullYear(),
+    selectedDate: getTodayIso()
   }
 };
 
-const DAY_KEYS = ['day1', 'day2', 'day3'];
+function getActiveDayKeys() {
+  const n = [3, 4, 5].includes(Number(state.weekly.daysPerWeek)) ? Number(state.weekly.daysPerWeek) : 3;
+  return ALL_DAY_KEYS.slice(0, n);
+}
 
 // ============================================================================
 // DOM References
@@ -97,20 +117,22 @@ const el = {
   filterFocusChips: document.getElementById('filterFocusChips'),
   sealedBanner: document.getElementById('sealedBanner'),
   bankList: document.getElementById('bankList'),
+  weeklyPaneTitle: document.getElementById('weeklyPaneTitle'),
+  weekDaysSwitch: document.getElementById('weekDaysSwitch'),
+  weeklyAssignHint: document.getElementById('weeklyAssignHint'),
   weeklyTotalChip: document.getElementById('weeklyTotalChip'),
   kpiTotalEx: document.getElementById('kpiTotalEx'),
   kpiTotalSets: document.getElementById('kpiTotalSets'),
   kpiWeeklyMix: document.getElementById('kpiWeeklyMix'),
   weeklyBoard: document.getElementById('weeklyBoard'),
   mobileDayTabs: document.getElementById('mobileDayTabs'),
-  mobDay1Cnt: document.getElementById('mobDay1Cnt'),
-  mobDay2Cnt: document.getElementById('mobDay2Cnt'),
-  mobDay3Cnt: document.getElementById('mobDay3Cnt'),
   mobNavWeeklyCnt: document.getElementById('mobNavWeeklyCnt'),
   syncStatusText: document.getElementById('syncStatusText'),
   btnAddExercise: document.getElementById('btnAddExercise'),
   btnImportCsv: document.getElementById('btnImportCsv'),
   btnExportCsv: document.getElementById('btnExportCsv'),
+  btnThemeToggle: document.getElementById('btnThemeToggle'),
+  themeToggleLabel: document.getElementById('themeToggleLabel'),
   btnInstallPwa: document.getElementById('btnInstallPwa'),
   btnSystemModal: document.getElementById('btnSystemModal'),
   btnStarterPlan: document.getElementById('btnStarterPlan'),
@@ -135,6 +157,9 @@ const el = {
   systemModal: document.getElementById('systemModal'),
   btnSysExport: document.getElementById('btnSysExport'),
   btnSysImport: document.getElementById('btnSysImport'),
+  btnExportJsonBackup: document.getElementById('btnExportJsonBackup'),
+  btnImportJsonBackup: document.getElementById('btnImportJsonBackup'),
+  jsonBackupInput: document.getElementById('jsonBackupInput'),
   btnResetBankDefault: document.getElementById('btnResetBankDefault'),
   btnFactoryReset: document.getElementById('btnFactoryReset'),
   mobNavSystem: document.getElementById('mobNavSystem'),
@@ -181,7 +206,20 @@ const el = {
   btnGenAllGear: document.getElementById('btnGenAllGear'),
   genAutoScale: document.getElementById('genAutoScale'),
   genTelemetryBox: document.getElementById('genTelemetryBox'),
-  btnRunGenerator: document.getElementById('btnRunGenerator')
+  btnRunGenerator: document.getElementById('btnRunGenerator'),
+  generatorModalTitle: document.getElementById('generatorModalTitle'),
+  // Tracker Tab
+  trackerPane: document.getElementById('trackerPane'),
+  trackerYearChip: document.getElementById('trackerYearChip'),
+  btnTrackerPrevYear: document.getElementById('btnTrackerPrevYear'),
+  trackerYearLabel: document.getElementById('trackerYearLabel'),
+  btnTrackerNextYear: document.getElementById('btnTrackerNextYear'),
+  btnTrackerLogToday: document.getElementById('btnTrackerLogToday'),
+  trackerKpis: document.getElementById('trackerKpis'),
+  heatmapSubtitle: document.getElementById('heatmapSubtitle'),
+  heatmapMatrix: document.getElementById('heatmapMatrix'),
+  trackerInspector: document.getElementById('trackerInspector'),
+  trackerRecentList: document.getElementById('trackerRecentList')
 };
 
 const CHRONO_RING_CIRCUMFERENCE = 2 * Math.PI * 86; // ~540.354
@@ -234,6 +272,7 @@ function persistAll() {
   saveUnlockedTiers(state.unlockedTiers);
   saveWeekly(state.weekly);
   saveSessionState(state.session);
+  saveHistory(state.history);
   saveUiPrefs(state.ui);
   flashSyncIndicator();
 }
@@ -545,13 +584,18 @@ function renderBankList() {
     return;
   }
 
+  const activeDayKeys = getActiveDayKeys();
+
   el.bankList.innerHTML = filtered
     .map((ex) => {
       const cls = classifyType(ex.type);
-      const d1 = getScheduledCountInDay('day1', ex.id);
-      const d2 = getScheduledCountInDay('day2', ex.id);
-      const d3 = getScheduledCountInDay('day3', ex.id);
       const isArmedDelete = state.armedDeleteId === ex.id;
+      const quickDayButtons = activeDayKeys
+        .map((dk, idx) => {
+          const cnt = getScheduledCountInDay(dk, ex.id);
+          return `<button type="button" class="quick-day-btn${cnt > 0 ? ' in-day' : ''}" data-add-to-day="${dk}" data-ex-id="${escapeHtml(ex.id)}">+D${idx + 1}${cnt > 0 ? ` (${cnt})` : ''}</button>`;
+        })
+        .join('');
 
       return `
         <article class="exercise-card" role="listitem" draggable="true" data-exercise-id="${escapeHtml(ex.id)}">
@@ -594,7 +638,7 @@ function renderBankList() {
           </div>
 
           <div class="card-footer">
-            <span class="drag-hint" title="Drag this card onto Day 1, Day 2, or Day 3">
+            <span class="drag-hint" title="Drag this card onto any Day column">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/>
                 <circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/>
@@ -603,9 +647,7 @@ function renderBankList() {
               DRAG OR ASSIGN
             </span>
             <div class="quick-add-group">
-              <button type="button" class="quick-day-btn${d1 > 0 ? ' in-day' : ''}" data-add-to-day="day1" data-ex-id="${escapeHtml(ex.id)}">+D1${d1 > 0 ? ` (${d1})` : ''}</button>
-              <button type="button" class="quick-day-btn${d2 > 0 ? ' in-day' : ''}" data-add-to-day="day2" data-ex-id="${escapeHtml(ex.id)}">+D2${d2 > 0 ? ` (${d2})` : ''}</button>
-              <button type="button" class="quick-day-btn${d3 > 0 ? ' in-day' : ''}" data-add-to-day="day3" data-ex-id="${escapeHtml(ex.id)}">+D3${d3 > 0 ? ` (${d3})` : ''}</button>
+              ${quickDayButtons}
             </div>
           </div>
         </article>
@@ -615,12 +657,25 @@ function renderBankList() {
 }
 
 function renderWeeklyBoard() {
+  const activeDayKeys = getActiveDayKeys();
+  const dpw = activeDayKeys.length;
+  if (!activeDayKeys.includes(state.ui.mobileDay)) {
+    state.ui.mobileDay = 'day1';
+  }
+
+  el.weeklyPaneTitle.textContent = `${dpw}-Day Weekly Builder`;
+  el.weeklyAssignHint.textContent = `DRAG CARDS OR CLICK +D1..+D${dpw}`;
+  el.weeklyBoard.dataset.days = String(dpw);
+  el.weekDaysSwitch.querySelectorAll('[data-week-days]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.weekDays) === dpw);
+  });
+
   let weeklyExCount = 0;
   let weeklySetCount = 0;
   let weekIsoW = 0;
   let weekAniW = 0;
 
-  DAY_KEYS.forEach((dk) => {
+  activeDayKeys.forEach((dk) => {
     const day = state.weekly[dk];
     const bal = computeDayBalance(day);
     weeklyExCount += bal.totalCount;
@@ -640,16 +695,19 @@ function renderWeeklyBoard() {
     el.kpiWeeklyMix.textContent = '—';
   }
 
-  // Update mobile tab counts
-  el.mobDay1Cnt.textContent = `(${state.weekly.day1.items.length})`;
-  el.mobDay2Cnt.textContent = `(${state.weekly.day2.items.length})`;
-  el.mobDay3Cnt.textContent = `(${state.weekly.day3.items.length})`;
+  // Dynamically render mobile day tabs for 3, 4, or 5 days
+  el.mobileDayTabs.innerHTML = activeDayKeys
+    .map((dk, idx) => {
+      const active = state.ui.mobileDay === dk;
+      return `<button type="button" class="mobile-day-tab${active ? ' active' : ''}" data-mobile-day="${dk}" role="tab" aria-selected="${active}">D${idx + 1} <span class="mono">(${state.weekly[dk].items.length})</span></button>`;
+    })
+    .join('');
   el.mobNavWeeklyCnt.textContent = String(weeklyExCount);
 
   el.btnClearWeek.textContent = state.armedClearWeek ? 'Confirm Clear?' : 'Clear Week';
   el.btnClearWeek.className = state.armedClearWeek ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-ghost';
 
-  el.weeklyBoard.innerHTML = DAY_KEYS.map((dayKey) => {
+  el.weeklyBoard.innerHTML = activeDayKeys.map((dayKey) => {
     const day = state.weekly[dayKey];
     const bal = computeDayBalance(day);
     const isMobActive = state.ui.mobileDay === dayKey;
@@ -911,13 +969,36 @@ function getActiveSessionContext() {
   };
 }
 
+function syncTodayTrackerFromSession(dayKey) {
+  const stats = getDaySessionStats(dayKey);
+  const todayIso = getTodayIso();
+  const existing = state.history[todayIso];
+
+  if (stats.doneSets > 0) {
+    state.history[todayIso] = {
+      date: todayIso,
+      sets: stats.doneSets,
+      exercises: stats.doneExercises,
+      dayKey,
+      dayName: state.weekly[dayKey]?.name || dayKey,
+      completed: stats.totalSets > 0 && stats.doneSets >= stats.totalSets,
+      manual: false,
+      updatedAt: Date.now()
+    };
+  } else if (existing && !existing.manual) {
+    delete state.history[todayIso];
+  }
+}
+
 function markSetCompleted(dayKey, item, setIdx) {
   if (setIdx === null || setIdx === undefined) return;
   const cur = new Set(getCompletedSetsForItem(dayKey, item));
   cur.add(setIdx);
   if (!state.session.completedSets[dayKey]) state.session.completedSets[dayKey] = {};
   state.session.completedSets[dayKey][item.uid] = Array.from(cur).sort((a, b) => a - b);
+  syncTodayTrackerFromSession(dayKey);
   persistAll();
+  renderTrackerTab();
 }
 
 function advanceAfterCompletedSet({ skipped = false } = {}) {
@@ -1120,13 +1201,19 @@ function renderChronoAudioState() {
 }
 
 function renderSessionTab() {
+  const activeDayKeys = getActiveDayKeys();
+  if (!activeDayKeys.includes(state.session.selectedDay)) {
+    state.session.selectedDay = 'day1';
+  }
   const activeDayKey = state.session.selectedDay || 'day1';
   const activeDay = state.weekly[activeDayKey];
   const activeStats = getDaySessionStats(activeDayKey);
   const activeBal = computeDayBalance(activeDay);
 
+  el.sessionDaySelector.dataset.days = String(activeDayKeys.length);
+
   // 1. Day Selector Buttons (current week)
-  el.sessionDaySelector.innerHTML = DAY_KEYS.map((dk) => {
+  el.sessionDaySelector.innerHTML = activeDayKeys.map((dk) => {
     const day = state.weekly[dk];
     const stats = getDaySessionStats(dk);
     const isActive = dk === activeDayKey;
@@ -1273,11 +1360,171 @@ function renderSessionTab() {
   syncIdleTimerToActiveExercise();
 }
 
+function renderTrackerTab() {
+  const year = state.tracker.year;
+  const dpw = getActiveDayKeys().length;
+  const stats = computeTrackerStats(state.history, year, dpw);
+  const { weeks, monthLabels } = buildYearGrid(year);
+
+  el.trackerYearLabel.textContent = String(year);
+  el.trackerYearChip.textContent = `${stats.yearWorkouts} WORKOUT${stats.yearWorkouts === 1 ? '' : 'S'}`;
+  el.heatmapSubtitle.textContent = `${year} WORKOUT ACTIVITY · ${stats.yearSets} TOTAL SETS LOGGED`;
+
+  // KPI strip
+  el.trackerKpis.innerHTML = `
+    <div class="tracker-kpi-card">
+      <span class="micro-label">This Week Goal</span>
+      <span class="tracker-kpi-val"><span class="emerald">${stats.thisWeekWorkouts}</span> / ${stats.weeklyGoal} DAYS</span>
+    </div>
+    <div class="tracker-kpi-card">
+      <span class="micro-label">${year} Workouts</span>
+      <span class="tracker-kpi-val"><span class="accent">${stats.yearWorkouts}</span></span>
+    </div>
+    <div class="tracker-kpi-card">
+      <span class="micro-label">${year} Total Sets</span>
+      <span class="tracker-kpi-val"><span class="accent">${stats.yearSets}</span></span>
+    </div>
+    <div class="tracker-kpi-card">
+      <span class="micro-label">Current Streak</span>
+      <span class="tracker-kpi-val"><span class="emerald">${stats.currentStreak}d</span></span>
+    </div>
+    <div class="tracker-kpi-card">
+      <span class="micro-label">Longest Streak</span>
+      <span class="tracker-kpi-val">${stats.longestStreak}d</span>
+    </div>
+  `;
+
+  // Month label row positioned above corresponding week columns
+  const monthByCol = new Map(monthLabels.map((m) => [m.colIndex, m.label]));
+  const monthsRowHtml = weeks
+    .map((_, idx) => `<span class="hm-month-label">${monthByCol.get(idx) || ''}</span>`)
+    .join('');
+
+  // 7-row x N-week grid
+  const weeksHtml = weeks
+    .map((week) => {
+      const cells = week
+        .map((cell) => {
+          const entry = state.history[cell.iso];
+          const lvl = cell.inYear ? getIntensityLevel(entry) : 0;
+          const isToday = cell.iso === stats.todayIso;
+          const isSelected = cell.iso === state.tracker.selectedDate;
+          const title = entry && entry.sets > 0
+            ? `${formatDisplayDate(cell.iso)}: ${entry.sets} sets (${entry.dayName || 'Workout'})`
+            : `${formatDisplayDate(cell.iso)}: No workout logged`;
+          return `<button
+            type="button"
+            class="hm-cell lvl-${lvl}${cell.inYear ? '' : ' outside'}${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}"
+            data-hm-date="${cell.iso}"
+            title="${escapeHtml(title)}"
+            aria-label="${escapeHtml(title)}"
+          ></button>`;
+        })
+        .join('');
+      return `<div class="hm-week-col">${cells}</div>`;
+    })
+    .join('');
+
+  el.heatmapMatrix.innerHTML = `
+    <div class="hm-months-row">${monthsRowHtml}</div>
+    <div class="hm-grid-wrap">
+      <div class="hm-weekdays" aria-hidden="true">
+        <span class="hm-weekday-label"></span>
+        <span class="hm-weekday-label">Mon</span>
+        <span class="hm-weekday-label"></span>
+        <span class="hm-weekday-label">Wed</span>
+        <span class="hm-weekday-label"></span>
+        <span class="hm-weekday-label">Fri</span>
+        <span class="hm-weekday-label"></span>
+      </div>
+      <div class="hm-weeks">${weeksHtml}</div>
+    </div>
+  `;
+
+  // Selected Date Inspector
+  const selIso = state.tracker.selectedDate || stats.todayIso;
+  const selEntry = state.history[selIso];
+  const activeDayKeys = getActiveDayKeys();
+  const dayOptions = [
+    ...activeDayKeys.map((dk) => ({ value: dk, label: state.weekly[dk].name })),
+    { value: 'custom', label: 'Custom Session' }
+  ];
+  const curDayKey = selEntry?.dayKey || 'day1';
+  const curSets = selEntry?.sets ?? 15;
+
+  el.trackerInspector.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div>
+        <span class="micro-label">SELECTED DATE LOG</span>
+        <div class="display-font" style="font-size:17px; font-weight:700;">${escapeHtml(formatDisplayDate(selIso))}</div>
+      </div>
+      <span class="count-chip">${selEntry && selEntry.sets > 0 ? `${selEntry.sets} SETS` : 'NO LOG'}</span>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label class="form-label" for="trackerDaySelect">Workout Day</label>
+        <select id="trackerDaySelect" class="input-field">
+          ${dayOptions
+            .map(
+              (opt) =>
+                `<option value="${escapeHtml(opt.value)}"${opt.value === curDayKey ? ' selected' : ''}>${escapeHtml(opt.label)}</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="trackerSetsInput">Sets Completed</label>
+        <input type="number" id="trackerSetsInput" class="input-field mono" min="1" max="60" value="${escapeHtml(curSets)}" />
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary btn-sm" id="btnTrackerSaveDate">${selEntry && selEntry.sets > 0 ? 'Update Log' : 'Mark Completed'}</button>
+      ${selEntry && selEntry.sets > 0 ? '<button type="button" class="btn btn-danger btn-sm" id="btnTrackerClearDate">Clear Date</button>' : ''}
+    </div>
+  `;
+
+  // Recent Logged Sessions
+  if (stats.recentEntries.length === 0) {
+    el.trackerRecentList.innerHTML =
+      '<span class="micro-label" style="color:var(--text-dim); padding:10px 0;">No workouts logged yet. Complete sets in the Session tab or click any square above to log a workout.</span>';
+  } else {
+    el.trackerRecentList.innerHTML = stats.recentEntries
+      .map((entry) => {
+        const lvl = getIntensityLevel(entry);
+        return `
+          <button type="button" class="tracker-recent-row" data-hm-date="${escapeHtml(entry.date)}">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="hm-cell lvl-${lvl}" style="flex-shrink:0;"></span>
+              <div>
+                <div class="mono" style="font-size:11.5px; color:var(--text-primary);">${escapeHtml(formatDisplayDate(entry.date))}</div>
+                <div style="font-size:11.5px; color:var(--text-secondary);">${escapeHtml(entry.dayName || 'Workout')}</div>
+              </div>
+            </div>
+            <span class="count-chip">${entry.sets} SETS</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+}
+
+function applyTheme() {
+  const isLight = state.ui.theme === 'light';
+  document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+  el.themeToggleLabel.innerHTML = isLight ? '&#9790; Dark' : '&#9728; Light';
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', isLight ? '#EDF3F9' : '#070B10');
+}
+
 function applyLayoutState() {
-  el.workspace.classList.remove('mode-bank', 'mode-weekly', 'mode-session');
+  applyTheme();
+  el.workspace.classList.remove('mode-bank', 'mode-weekly', 'mode-session', 'mode-tracker');
   if (state.ui.layoutMode === 'bank') el.workspace.classList.add('mode-bank');
   if (state.ui.layoutMode === 'weekly') el.workspace.classList.add('mode-weekly');
   if (state.ui.layoutMode === 'session') el.workspace.classList.add('mode-session');
+  if (state.ui.layoutMode === 'tracker') el.workspace.classList.add('mode-tracker');
 
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.layoutMode === state.ui.layoutMode);
@@ -1304,6 +1551,7 @@ function renderAll() {
   renderWeeklyBoard();
   renderChronoAudioState();
   renderSessionTab();
+  renderTrackerTab();
 }
 
 // ============================================================================
@@ -1432,6 +1680,10 @@ function renderGeneratorModal() {
     })
     .join('');
 
+  const dpw = getActiveDayKeys().length;
+  el.generatorModalTitle.textContent = `Generate ${dpw}-Day Plan`;
+  el.btnRunGenerator.textContent = `Generate ${dpw}-Day Plan`;
+
   // Live pool telemetry
   const pool = getEligiblePool(state.bank, state.unlockedTiers, state.generator.selectedGear);
   const focusPool = pool.filter((ex) => matchesFocusMode(ex, state.generator.focusMode));
@@ -1462,9 +1714,11 @@ function openGeneratorModal() {
 }
 
 function runDynamicGenerator() {
+  const activeDayKeys = getActiveDayKeys();
   const res = generateWeeklyPlan({
     bank: state.bank,
     unlockedTiers: state.unlockedTiers,
+    dayKeys: activeDayKeys,
     focusMode: state.generator.focusMode,
     perDay: state.generator.perDay,
     mixBias: state.generator.mixBias,
@@ -1477,7 +1731,7 @@ function runDynamicGenerator() {
     return;
   }
 
-  DAY_KEYS.forEach((dk) => {
+  activeDayKeys.forEach((dk) => {
     state.weekly[dk].items = res.days[dk];
     state.session.completedSets[dk] = {};
   });
@@ -1486,7 +1740,7 @@ function runDynamicGenerator() {
   closeModal(el.generatorModal);
   renderAll();
   const focusLabel = FOCUS_MODES[state.generator.focusMode]?.label || 'Full Body';
-  showToast(`Generated ${focusLabel} week (${res.perDayActual} moves/day).`);
+  showToast(`Generated ${activeDayKeys.length}-day ${focusLabel} week (${res.perDayActual} moves/day).`);
 }
 
 // ============================================================================
@@ -1569,7 +1823,7 @@ function deleteExercise(id) {
 
   state.bank = state.bank.filter((item) => item.id !== id);
   // Remove orphaned references from weekly schedule
-  DAY_KEYS.forEach((dk) => {
+  ALL_DAY_KEYS.forEach((dk) => {
     state.weekly[dk].items = state.weekly[dk].items.filter((i) => i.exerciseId !== id);
   });
   state.armedDeleteId = null;
@@ -1623,7 +1877,7 @@ function confirmCsvImport() {
   if (mode === 'replace') {
     state.bank = state.pendingImport;
     // Prune weekly items whose IDs no longer exist (re-match by name if possible)
-    DAY_KEYS.forEach((dk) => {
+    ALL_DAY_KEYS.forEach((dk) => {
       state.weekly[dk].items = state.weekly[dk].items.filter((item) => Boolean(getExerciseById(item.exerciseId)));
     });
     showToast(`Replaced bank with ${state.bank.length} exercises from CSV.`);
@@ -2018,7 +2272,7 @@ function wireEvents() {
       return;
     }
     state.armedClearWeek = false;
-    DAY_KEYS.forEach((dk) => {
+    getActiveDayKeys().forEach((dk) => {
       state.weekly[dk].items = [];
       state.session.completedSets[dk] = {};
     });
@@ -2026,7 +2280,7 @@ function wireEvents() {
     renderBankList();
     renderWeeklyBoard();
     renderSessionTab();
-    showToast('Cleared all 3 workout days.', 'amber');
+    showToast(`Cleared all ${getActiveDayKeys().length} active workout days.`, 'amber');
   });
 
   // Exercise Modal Form
@@ -2068,7 +2322,7 @@ function wireEvents() {
 
   el.btnResetBankDefault.addEventListener('click', async () => {
     state.bank = await loadInitialCsvBank();
-    DAY_KEYS.forEach((dk) => {
+    ALL_DAY_KEYS.forEach((dk) => {
       state.weekly[dk].items = state.weekly[dk].items.filter((i) => Boolean(getExerciseById(i.exerciseId)));
     });
     persistAll();
@@ -2094,6 +2348,7 @@ function wireEvents() {
     state.unlockedTiers = createDefaultUnlockedTiers();
     state.weekly = createDefaultWeekly();
     state.session = createDefaultSession();
+    state.history = createDefaultHistory();
     chronometer.reset();
     state.filters.search = '';
     el.searchInput.value = '';
@@ -2176,8 +2431,10 @@ function wireEvents() {
 
       if (!state.session.completedSets[dk]) state.session.completedSets[dk] = {};
       state.session.completedSets[dk][uid] = Array.from(cur).sort((a, b) => a - b);
+      syncTodayTrackerFromSession(dk);
       persistAll();
       renderSessionTab();
+      renderTrackerTab();
       return;
     }
 
@@ -2193,8 +2450,10 @@ function wireEvents() {
       if (!state.session.completedSets[dk]) state.session.completedSets[dk] = {};
       state.session.completedSets[dk][uid] =
         cur.length >= totalSets ? [] : Array.from({ length: totalSets }, (_, i) => i);
+      syncTodayTrackerFromSession(dk);
       persistAll();
       renderSessionTab();
+      renderTrackerTab();
     }
   });
 
@@ -2305,6 +2564,175 @@ function wireEvents() {
     showToast('Audio test tone emitted.');
   });
 
+  // 3 / 4 / 5-Day Work Week Selector (preserves Day 4 & Day 5 data when hidden)
+  el.weekDaysSwitch.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-week-days]');
+    if (!btn) return;
+    const days = Number(btn.dataset.weekDays);
+    if (![3, 4, 5].includes(days) || state.weekly.daysPerWeek === days) return;
+    state.weekly.daysPerWeek = days;
+    persistAll();
+    renderAll();
+    showToast(`Switched to ${days}-day work week.`);
+  });
+
+  // Dark / Light Theme Toggle
+  el.btnThemeToggle.addEventListener('click', () => {
+    state.ui.theme = state.ui.theme === 'light' ? 'dark' : 'light';
+    saveUiPrefs(state.ui);
+    applyTheme();
+    showToast(state.ui.theme === 'light' ? 'Sky Tower Light theme enabled.' : 'Oblivion Dark theme enabled.');
+  });
+
+  // Tracker Tab Interactions
+  el.btnTrackerPrevYear.addEventListener('click', () => {
+    state.tracker.year -= 1;
+    renderTrackerTab();
+  });
+
+  el.btnTrackerNextYear.addEventListener('click', () => {
+    state.tracker.year += 1;
+    renderTrackerTab();
+  });
+
+  el.btnTrackerLogToday.addEventListener('click', () => {
+    const todayIso = getTodayIso();
+    state.tracker.year = new Date().getFullYear();
+    state.tracker.selectedDate = todayIso;
+    const activeDayKey = state.session.selectedDay || 'day1';
+    const dayStats = getDaySessionStats(activeDayKey);
+    const sets = Math.max(1, dayStats.doneSets || dayStats.totalSets || 15);
+    state.history[todayIso] = {
+      date: todayIso,
+      sets,
+      exercises: dayStats.totalExercises || 5,
+      dayKey: activeDayKey,
+      dayName: state.weekly[activeDayKey]?.name || 'Workout',
+      completed: true,
+      manual: true,
+      updatedAt: Date.now()
+    };
+    persistAll();
+    renderTrackerTab();
+    showToast(`Logged ${sets} sets for today (${todayIso}).`);
+  });
+
+  const handleSelectDate = (e) => {
+    const target = e.target.closest('[data-hm-date]');
+    if (!target) return;
+    state.tracker.selectedDate = target.dataset.hmDate;
+    renderTrackerTab();
+  };
+  el.heatmapMatrix.addEventListener('click', handleSelectDate);
+  el.trackerRecentList.addEventListener('click', handleSelectDate);
+
+  el.trackerInspector.addEventListener('click', (e) => {
+    if (e.target.closest('#btnTrackerSaveDate')) {
+      const iso = state.tracker.selectedDate || getTodayIso();
+      const daySel = document.getElementById('trackerDaySelect');
+      const setsInp = document.getElementById('trackerSetsInput');
+      const dayKey = daySel?.value || 'day1';
+      const sets = Math.min(60, Math.max(1, parseInt(setsInp?.value, 10) || 1));
+      const dayName = dayKey === 'custom' ? 'Custom Session' : state.weekly[dayKey]?.name || 'Workout';
+
+      state.history[iso] = {
+        date: iso,
+        sets,
+        exercises: state.weekly[dayKey]?.items?.length || 0,
+        dayKey,
+        dayName,
+        completed: sets >= 9,
+        manual: true,
+        updatedAt: Date.now()
+      };
+      persistAll();
+      renderTrackerTab();
+      showToast(`Saved ${sets} sets for ${iso}.`);
+      return;
+    }
+
+    if (e.target.closest('#btnTrackerClearDate')) {
+      const iso = state.tracker.selectedDate;
+      if (iso && state.history[iso]) {
+        delete state.history[iso];
+        persistAll();
+        renderTrackerTab();
+        showToast(`Cleared workout log for ${iso}.`, 'amber');
+      }
+    }
+  });
+
+  // Full JSON Backup Export & Restore
+  el.btnExportJsonBackup.addEventListener('click', () => {
+    const payload = {
+      app: 'TET_KINETIC',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      bank: state.bank,
+      unlockedTiers: state.unlockedTiers,
+      weekly: state.weekly,
+      session: state.session,
+      history: state.history,
+      ui: state.ui
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tet_kinetic_backup_${getTodayIso()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Exported full JSON backup.');
+  });
+
+  el.btnImportJsonBackup.addEventListener('click', () => el.jsonBackupInput.click());
+
+  el.jsonBackupInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || !Array.isArray(parsed.bank) || parsed.bank.length === 0) {
+        throw new Error('Invalid backup file (missing exercise bank).');
+      }
+      state.bank = parsed.bank;
+      if (parsed.unlockedTiers) state.unlockedTiers = { ...createDefaultUnlockedTiers(), ...parsed.unlockedTiers };
+      if (parsed.weekly) {
+        const baseW = createDefaultWeekly();
+        state.weekly = {
+          daysPerWeek: [3, 4, 5].includes(Number(parsed.weekly.daysPerWeek)) ? Number(parsed.weekly.daysPerWeek) : 3
+        };
+        for (const dk of ALL_DAY_KEYS) {
+          state.weekly[dk] = {
+            ...baseW[dk],
+            ...(parsed.weekly[dk] || {}),
+            items: Array.isArray(parsed.weekly[dk]?.items) ? parsed.weekly[dk].items : []
+          };
+        }
+      }
+      if (parsed.session) {
+        state.session = { ...createDefaultSession(), ...parsed.session };
+      }
+      if (parsed.history && typeof parsed.history === 'object') {
+        state.history = parsed.history;
+      }
+      if (parsed.ui && typeof parsed.ui === 'object') {
+        state.ui = { ...state.ui, ...parsed.ui };
+      }
+      persistAll();
+      closeModal(el.systemModal);
+      renderAll();
+      syncIdleTimerToActiveExercise();
+      showToast(`Restored full backup (${state.bank.length} exercises, ${Object.keys(state.history).length} logged days).`);
+    } catch (err) {
+      showToast(`Backup restore failed: ${err.message}`, 'amber');
+    } finally {
+      el.jsonBackupInput.value = '';
+    }
+  });
+
   // Android / Chrome PWA Install Prompt
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -2331,6 +2759,7 @@ async function init() {
   state.unlockedTiers = loadUnlockedTiers();
   state.weekly = loadWeekly();
   state.session = loadSessionState();
+  state.history = loadHistory();
   state.ui = loadUiPrefs();
 
   const savedBank = loadSavedBank();

@@ -38,8 +38,9 @@
       <nav class="workspace-switcher" aria-label="Workspace Layout Mode">
         <button type="button" class="mode-btn active" data-layout-mode="split">Split Table</button>
         <button type="button" class="mode-btn" data-layout-mode="bank">Bank Only</button>
-        <button type="button" class="mode-btn" data-layout-mode="weekly">3-Day Board</button>
+        <button type="button" class="mode-btn" data-layout-mode="weekly">Weekly Board</button>
         <button type="button" class="mode-btn" data-layout-mode="session">Session</button>
+        <button type="button" class="mode-btn" data-layout-mode="tracker">Tracker</button>
       </nav>
 
       <div class="topbar-actions">
@@ -52,10 +53,13 @@
         <button type="button" id="btnExportCsv" class="btn" title="Export current bank to CSV">
           <span>Export CSV</span>
         </button>
+        <button type="button" id="btnThemeToggle" class="btn" title="Toggle Dark / Light Theme" aria-label="Toggle Dark / Light Theme">
+          <span id="themeToggleLabel">&#9728; Light</span>
+        </button>
         <button type="button" id="btnInstallPwa" class="btn btn-amber" hidden title="Install on Android Home Screen">
           <span>Install App</span>
         </button>
-        <button type="button" id="btnSystemModal" class="sync-pill" title="Local storage status & reset options">
+        <button type="button" id="btnSystemModal" class="sync-pill" title="Local storage status, JSON backup & reset options">
           <span class="sync-dot" aria-hidden="true"></span>
           <span id="syncStatusText">Local Synced</span>
         </button>
@@ -142,19 +146,24 @@
         </div>
       </section>
 
-      <!-- RIGHT PANE: 3-DAY WEEKLY WORKOUT BUILDER -->
-      <section class="hud-frame pane builder-pane" aria-label="3-Day Weekly Workout Builder">
+      <!-- RIGHT PANE: WEEKLY WORKOUT BUILDER (3 / 4 / 5 DAYS) -->
+      <section class="hud-frame pane builder-pane" aria-label="Weekly Workout Builder">
         <div class="pane-header">
           <div class="pane-heading">
             <span class="micro-label">SEC // 02 — PROTOCOL SCHEDULER</span>
             <h2 class="pane-title">
-              3-Day Weekly Builder
+              <span id="weeklyPaneTitle">3-Day Weekly Builder</span>
               <span class="count-chip" id="weeklyTotalChip">0 MOVES</span>
             </h2>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="btnStarterPlan" class="btn btn-sm btn-primary" title="Generate a rule-balanced 3-day weekly workout plan">Generate Plan</button>
-            <button type="button" id="btnClearWeek" class="btn btn-sm btn-ghost" title="Clear all 3 workout days">Clear Week</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <div class="gen-seg-group week-days-switch" id="weekDaysSwitch" role="group" aria-label="Work week length">
+              <button type="button" class="gen-seg-btn active" data-week-days="3">3D</button>
+              <button type="button" class="gen-seg-btn" data-week-days="4">4D</button>
+              <button type="button" class="gen-seg-btn" data-week-days="5">5D</button>
+            </div>
+            <button type="button" id="btnStarterPlan" class="btn btn-sm btn-primary" title="Generate a rule-balanced weekly workout plan">Generate Plan</button>
+            <button type="button" id="btnClearWeek" class="btn btn-sm btn-ghost" title="Clear active workout days">Clear Week</button>
           </div>
         </div>
 
@@ -173,19 +182,15 @@
               <span class="kpi-val" id="kpiWeeklyMix">—</span>
             </div>
           </div>
-          <span class="micro-label">DRAG CARDS OR CLICK +D1 / +D2 / +D3</span>
+          <span class="micro-label" id="weeklyAssignHint">DRAG CARDS OR CLICK +D1..+D3</span>
         </div>
 
-        <!-- Mobile Segmented Day Switcher -->
-        <div class="mobile-day-tabs" id="mobileDayTabs" role="tablist" aria-label="Select Workout Day">
-          <button type="button" class="mobile-day-tab active" data-mobile-day="day1" role="tab" aria-selected="true">Day 1 <span class="mono" id="mobDay1Cnt">(0)</span></button>
-          <button type="button" class="mobile-day-tab" data-mobile-day="day2" role="tab" aria-selected="false">Day 2 <span class="mono" id="mobDay2Cnt">(0)</span></button>
-          <button type="button" class="mobile-day-tab" data-mobile-day="day3" role="tab" aria-selected="false">Day 3 <span class="mono" id="mobDay3Cnt">(0)</span></button>
-        </div>
+        <!-- Mobile Segmented Day Switcher (dynamically populated for 3/4/5 days) -->
+        <div class="mobile-day-tabs" id="mobileDayTabs" role="tablist" aria-label="Select Workout Day"></div>
 
-        <!-- 3-Day Columns -->
+        <!-- Weekly Day Columns -->
         <div class="weekly-board" id="weeklyBoard">
-          <!-- Day 1, Day 2, Day 3 rendered by app.js -->
+          <!-- Day 1..N rendered by app.js -->
         </div>
       </section>
 
@@ -313,6 +318,67 @@
           </div>
         </div>
       </section>
+
+      <!-- TRACKER TAB: GITHUB-STYLE CONTRIBUTION HEATMAP -->
+      <section class="hud-frame pane tracker-pane" id="trackerPane" aria-label="Workout Consistency Tracker">
+        <div class="pane-header">
+          <div class="pane-heading">
+            <span class="micro-label">SEC // 04 — CONSISTENCY TELEMETRY</span>
+            <h2 class="pane-title">
+              Workout Tracker
+              <span class="count-chip" id="trackerYearChip">0 WORKOUTS</span>
+            </h2>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div class="year-switcher" role="group" aria-label="Select Year">
+              <button type="button" id="btnTrackerPrevYear" class="btn btn-sm" aria-label="Previous year">&lsaquo;</button>
+              <span class="mono year-label" id="trackerYearLabel">2026</span>
+              <button type="button" id="btnTrackerNextYear" class="btn btn-sm" aria-label="Next year">&rsaquo;</button>
+            </div>
+            <button type="button" id="btnTrackerLogToday" class="btn btn-sm btn-primary">+ Log Today</button>
+          </div>
+        </div>
+
+        <div class="tracker-kpis" id="trackerKpis">
+          <!-- Rendered by app.js -->
+        </div>
+
+        <div class="tracker-body">
+          <!-- GitHub-Style 52-Week Contribution Heatmap -->
+          <div class="heatmap-card">
+            <div class="heatmap-card-head">
+              <span class="micro-label" id="heatmapSubtitle">ANNUAL WORKOUT CONTRIBUTION MATRIX</span>
+              <div class="heatmap-legend" aria-label="Intensity legend">
+                <span class="micro-label">Less</span>
+                <span class="hm-cell lvl-0"></span>
+                <span class="hm-cell lvl-1"></span>
+                <span class="hm-cell lvl-2"></span>
+                <span class="hm-cell lvl-3"></span>
+                <span class="hm-cell lvl-4"></span>
+                <span class="micro-label">More</span>
+              </div>
+            </div>
+            <div class="heatmap-scroll">
+              <div class="heatmap-matrix" id="heatmapMatrix" role="grid" aria-label="Workout completion heatmap">
+                <!-- Rendered by app.js -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Date Inspector & Recent Activity -->
+          <div class="tracker-lower-grid">
+            <div class="tracker-inspector-card" id="trackerInspector">
+              <!-- Rendered by app.js -->
+            </div>
+            <div class="tracker-recent-card">
+              <span class="micro-label">RECENT LOGGED SESSIONS</span>
+              <div class="tracker-recent-list" id="trackerRecentList">
+                <!-- Rendered by app.js -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -332,7 +398,7 @@
         <line x1="9" y1="4" x2="9" y2="20"></line>
         <line x1="15" y1="4" x2="15" y2="20"></line>
       </svg>
-      <span>Weekly (<span id="mobNavWeeklyCnt">0</span>)</span>
+      <span>Week (<span id="mobNavWeeklyCnt">0</span>)</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-mobile-nav="session">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -341,6 +407,20 @@
         <line x1="9" y1="2" x2="15" y2="2"></line>
       </svg>
       <span>Session</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-nav="tracker">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="3" y="4" width="4" height="4"></rect>
+        <rect x="10" y="4" width="4" height="4"></rect>
+        <rect x="17" y="4" width="4" height="4"></rect>
+        <rect x="3" y="10" width="4" height="4"></rect>
+        <rect x="10" y="10" width="4" height="4"></rect>
+        <rect x="17" y="10" width="4" height="4"></rect>
+        <rect x="3" y="16" width="4" height="4"></rect>
+        <rect x="10" y="16" width="4" height="4"></rect>
+        <rect x="17" y="16" width="4" height="4"></rect>
+      </svg>
+      <span>Tracker</span>
     </button>
     <button type="button" class="mobile-nav-btn" id="mobNavSystem">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -486,8 +566,11 @@
         </p>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" id="btnSysExport" class="btn btn-primary">Export CSV Backup</button>
-          <button type="button" id="btnSysImport" class="btn">Import CSV</button>
+          <button type="button" id="btnSysExport" class="btn btn-primary">Export CSV Bank</button>
+          <button type="button" id="btnSysImport" class="btn">Import CSV Bank</button>
+          <button type="button" id="btnExportJsonBackup" class="btn btn-primary">Export Full Backup (JSON)</button>
+          <button type="button" id="btnImportJsonBackup" class="btn">Restore Full Backup (JSON)</button>
+          <input type="file" id="jsonBackupInput" accept=".json,application/json" hidden />
           <button type="button" id="btnResetBankDefault" class="btn btn-amber">Restore Default 26-Row CSV</button>
           <button type="button" id="btnFactoryReset" class="btn btn-danger">Reset All Local Data</button>
         </div>

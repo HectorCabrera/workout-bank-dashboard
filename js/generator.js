@@ -116,6 +116,7 @@ export function getEligiblePool(bank, unlockedTiers, selectedGearSet = null) {
 export function generateWeeklyPlan({
   bank,
   unlockedTiers,
+  dayKeys = ['day1', 'day2', 'day3'],
   focusMode = 'full_body',
   perDay = 5,
   mixBias = 'balanced',
@@ -133,9 +134,10 @@ export function generateWeeklyPlan({
   const activeUnlockedTierCount = Object.values(unlockedTiers).filter(Boolean).length;
 
   const weekUsageCount = new Map(); // exerciseId -> times used across week
-  const days = { day1: [], day2: [], day3: [] };
+  const days = {};
+  for (const dk of dayKeys) days[dk] = [];
 
-  for (const dayKey of ['day1', 'day2', 'day3']) {
+  for (const dayKey of dayKeys) {
     const chosen = [];
     const chosenIds = new Set();
     const todayFocusTags = new Set();

@@ -614,7 +614,8 @@ button {
   display: none;
 }
 
-.session-pane {
+.session-pane,
+.tracker-pane {
   display: none;
 }
 
@@ -622,10 +623,23 @@ button {
   grid-template-columns: 1fr;
 }
 .workspace.mode-session .bank-pane,
-.workspace.mode-session .builder-pane {
+.workspace.mode-session .builder-pane,
+.workspace.mode-session .tracker-pane {
   display: none;
 }
 .workspace.mode-session .session-pane {
+  display: flex;
+}
+
+.workspace.mode-tracker {
+  grid-template-columns: 1fr;
+}
+.workspace.mode-tracker .bank-pane,
+.workspace.mode-tracker .builder-pane,
+.workspace.mode-tracker .session-pane {
+  display: none;
+}
+.workspace.mode-tracker .tracker-pane {
   display: flex;
 }
 
@@ -1710,7 +1724,7 @@ textarea.input-field {
   border-top: 1px solid var(--line-mid);
   backdrop-filter: blur(12px);
   z-index: 80;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .mobile-nav-btn {
@@ -1798,7 +1812,8 @@ textarea.input-field {
 
   /* On mobile/tablet, mobile-tab controls which pane is shown */
   .workspace[data-mobile-tab="bank"] .builder-pane,
-  .workspace[data-mobile-tab="bank"] .session-pane {
+  .workspace[data-mobile-tab="bank"] .session-pane,
+  .workspace[data-mobile-tab="bank"] .tracker-pane {
     display: none;
   }
   .workspace[data-mobile-tab="bank"] .bank-pane {
@@ -1806,7 +1821,8 @@ textarea.input-field {
   }
 
   .workspace[data-mobile-tab="weekly"] .bank-pane,
-  .workspace[data-mobile-tab="weekly"] .session-pane {
+  .workspace[data-mobile-tab="weekly"] .session-pane,
+  .workspace[data-mobile-tab="weekly"] .tracker-pane {
     display: none;
   }
   .workspace[data-mobile-tab="weekly"] .builder-pane {
@@ -1814,10 +1830,20 @@ textarea.input-field {
   }
 
   .workspace[data-mobile-tab="session"] .bank-pane,
-  .workspace[data-mobile-tab="session"] .builder-pane {
+  .workspace[data-mobile-tab="session"] .builder-pane,
+  .workspace[data-mobile-tab="session"] .tracker-pane {
     display: none;
   }
   .workspace[data-mobile-tab="session"] .session-pane {
+    display: flex;
+  }
+
+  .workspace[data-mobile-tab="tracker"] .bank-pane,
+  .workspace[data-mobile-tab="tracker"] .builder-pane,
+  .workspace[data-mobile-tab="tracker"] .session-pane {
+    display: none;
+  }
+  .workspace[data-mobile-tab="tracker"] .tracker-pane {
     display: flex;
   }
 
@@ -2584,4 +2610,444 @@ textarea.input-field {
 .session-ex-card.active-focus {
   border-color: var(--cyan);
   box-shadow: inset 2px 0 0 var(--cyan), 0 0 18px rgba(79, 209, 249, 0.1);
+}
+
+/* ==========================================================================
+   3 / 4 / 5-Day Work Week Selector & Responsive Board Columns
+   ========================================================================== */
+.week-days-switch {
+  width: 112px;
+}
+
+.week-days-switch .gen-seg-btn {
+  padding: 4px 6px;
+  font-size: 10.5px;
+}
+
+.weekly-board[data-days="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.weekly-board[data-days="5"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.workspace.mode-weekly .weekly-board[data-days="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.workspace.mode-weekly .weekly-board[data-days="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1320px) {
+  .workspace.mode-weekly .weekly-board[data-days="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
+  .weekly-board[data-days="3"],
+  .weekly-board[data-days="4"],
+  .weekly-board[data-days="5"] {
+    grid-template-columns: 1fr;
+  }
+}
+
+.session-day-selector[data-days="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.session-day-selector[data-days="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .session-day-selector[data-days="4"],
+  .session-day-selector[data-days="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   Tracker Tab — GitHub-Style Emerald Contribution Heatmap
+   ========================================================================== */
+:root {
+  --hm-0: #141e2b;
+  --hm-1: #0e4429;
+  --hm-2: #006d32;
+  --hm-3: #26a641;
+  --hm-4: #39d353;
+  --hm-border: rgba(255, 255, 255, 0.06);
+}
+
+.year-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.year-label {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 44px;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.tracker-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-subtle);
+  background: rgba(7, 12, 18, 0.45);
+}
+
+.tracker-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-subtle);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tracker-kpi-val {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tracker-kpi-val .accent {
+  color: var(--cyan-bright);
+}
+
+.tracker-kpi-val .emerald {
+  color: #39d353;
+}
+
+.tracker-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.heatmap-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-subtle);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.heatmap-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.heatmap-matrix {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: max-content;
+}
+
+.hm-months-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 14px;
+  gap: 3px;
+  padding-left: 34px;
+  height: 15px;
+  align-items: end;
+}
+
+.hm-month-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.hm-grid-wrap {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.hm-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+  width: 28px;
+  flex-shrink: 0;
+}
+
+.hm-weekday-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  line-height: 14px;
+  text-align: right;
+}
+
+.hm-weeks {
+  display: flex;
+  gap: 3px;
+}
+
+.hm-week-col {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+}
+
+.hm-cell {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid var(--hm-border);
+  padding: 0;
+  display: block;
+  transition: transform 100ms ease, outline-color 100ms ease;
+}
+
+button.hm-cell:hover {
+  transform: scale(1.18);
+  outline: 1px solid var(--cyan);
+  z-index: 2;
+}
+
+.hm-cell.lvl-0 { background: var(--hm-0); }
+.hm-cell.lvl-1 { background: var(--hm-1); }
+.hm-cell.lvl-2 { background: var(--hm-2); }
+.hm-cell.lvl-3 { background: var(--hm-3); }
+.hm-cell.lvl-4 { background: var(--hm-4); }
+
+.hm-cell.outside {
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.hm-cell.today {
+  outline: 1.5px solid var(--cyan);
+}
+
+.hm-cell.selected {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.tracker-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.tracker-inspector-card,
+.tracker-recent-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-subtle);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tracker-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tracker-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--line-subtle);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: border-color 130ms ease;
+}
+
+.tracker-recent-row:hover {
+  border-color: var(--cyan);
+}
+
+@media (max-width: 900px) {
+  .tracker-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tracker-lower-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Oblivion Sky Tower Daylight — Light Theme ([data-theme="light"])
+   ========================================================================== */
+:root[data-theme="light"] {
+  --bg-void: #e6eef5;
+  --bg-canvas: #edf3f9;
+  --bg-panel: rgba(255, 255, 255, 0.92);
+  --bg-panel-solid: #ffffff;
+  --bg-card: #f8fbfe;
+  --bg-card-hover: #ffffff;
+  --bg-elevated: #eef5fb;
+  --bg-input: #ffffff;
+
+  --line-subtle: rgba(15, 45, 75, 0.13);
+  --line-mid: rgba(15, 45, 75, 0.24);
+  --line-strong: rgba(2, 132, 199, 0.55);
+  --line-white: rgba(15, 45, 75, 0.18);
+
+  --text-primary: #0d1b2a;
+  --text-secondary: #334e68;
+  --text-muted: #5b738c;
+  --text-dim: #7b93ab;
+
+  --cyan: #0284c7;
+  --cyan-bright: #0369a1;
+  --cyan-dim: rgba(2, 132, 199, 0.11);
+  --cyan-glow: rgba(2, 132, 199, 0.24);
+
+  --teal: #059669;
+  --teal-dim: rgba(5, 150, 105, 0.12);
+
+  --amber: #d95d08;
+  --amber-soft: #b84a00;
+  --amber-dim: rgba(217, 93, 8, 0.1);
+  --amber-border: rgba(217, 93, 8, 0.42);
+
+  --hybrid: #6d28d9;
+  --hybrid-dim: rgba(109, 40, 217, 0.1);
+
+  --danger: #dc2626;
+  --danger-dim: rgba(220, 38, 38, 0.1);
+
+  /* Classic GitHub Light Emerald Scale */
+  --hm-0: #e5edf4;
+  --hm-1: #9be9a8;
+  --hm-2: #40c463;
+  --hm-3: #30a14e;
+  --hm-4: #216e39;
+  --hm-border: rgba(15, 45, 75, 0.08);
+}
+
+:root[data-theme="light"] body {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(2, 132, 199, 0.1), transparent 65%),
+    linear-gradient(to right, rgba(2, 132, 199, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(2, 132, 199, 0.05) 1px, transparent 1px);
+}
+
+:root[data-theme="light"] .filter-console,
+:root[data-theme="light"] .weekly-summary-strip,
+:root[data-theme="light"] .session-day-selector,
+:root[data-theme="light"] .tracker-kpis,
+:root[data-theme="light"] .day-balance,
+:root[data-theme="light"] .card-meta-grid,
+:root[data-theme="light"] .timer-active-banner {
+  background: rgba(235, 243, 250, 0.72);
+}
+
+:root[data-theme="light"] .day-column,
+:root[data-theme="light"] .chrono-card,
+:root[data-theme="light"] .session-brief-card,
+:root[data-theme="light"] .session-progress-bar-wrap {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+:root[data-theme="light"] .day-header {
+  background: rgba(235, 243, 250, 0.85);
+}
+
+:root[data-theme="light"] .btn {
+  background: #ffffff;
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] .btn-primary {
+  background: rgba(2, 132, 199, 0.12);
+  color: var(--cyan-bright);
+}
+
+:root[data-theme="light"] .btn-primary:hover,
+:root[data-theme="light"] .mode-btn.active,
+:root[data-theme="light"] .gen-seg-btn.active {
+  background: var(--cyan);
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .badge-type-isometric {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+:root[data-theme="light"] .badge-type-animalistic {
+  color: #047857;
+  background: rgba(5, 150, 105, 0.1);
+}
+
+:root[data-theme="light"] .badge-type-hybrid {
+  color: #6d28d9;
+  background: rgba(109, 40, 217, 0.1);
+}
+
+:root[data-theme="light"] .ulnar-box,
+:root[data-theme="light"] .sched-ulnar {
+  background: rgba(217, 93, 8, 0.08);
+  color: #4a2104;
+}
+
+:root[data-theme="light"] .ulnar-text {
+  color: #3f1d05;
+}
+
+:root[data-theme="light"] .mobile-nav {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+:root[data-theme="light"] .toast {
+  background: #ffffff;
+  color: var(--text-primary);
+  box-shadow: 0 12px 30px rgba(13, 27, 42, 0.18);
+}
+
+:root[data-theme="light"] .tracker-kpi-val .emerald {
+  color: #216e39;
+}
+
+:root[data-theme="light"] .tier-toggle.unlocked {
+  background: linear-gradient(90deg, rgba(2, 132, 199, 0.12), #ffffff);
+}
+:root[data-theme="light"] .tier-toggle.unlocked[data-tier="Intermediate"] {
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.12), #ffffff);
+}
+:root[data-theme="light"] .tier-toggle.unlocked[data-tier="Complex"] {
+  background: linear-gradient(90deg, rgba(217, 93, 8, 0.12), #ffffff);
 }

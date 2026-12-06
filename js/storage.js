@@ -5,11 +5,13 @@ const STORAGE_KEYS = {
   UNLOCKED_TIERS: 'tet_kinetic_v1_unlocked_tiers',
   WEEKLY: 'tet_kinetic_v1_weekly',
   SESSION: 'tet_kinetic_v1_session',
+  HISTORY: 'tet_kinetic_v1_history',
   UI: 'tet_kinetic_v1_ui'
 };
 
+export const ALL_DAY_KEYS = ['day1', 'day2', 'day3', 'day4', 'day5'];
+
 export function createDefaultUnlockedTiers() {
-  // Beginner-only unlocked initially per Progression Control spec
   return {
     Beginner: true,
     Intermediate: false,
@@ -19,10 +21,35 @@ export function createDefaultUnlockedTiers() {
 
 export function createDefaultWeekly() {
   return {
+    daysPerWeek: 3,
     day1: { id: 'day1', code: 'DAY 01', name: 'Day 1', items: [] },
     day2: { id: 'day2', code: 'DAY 02', name: 'Day 2', items: [] },
-    day3: { id: 'day3', code: 'DAY 03', name: 'Day 3', items: [] }
+    day3: { id: 'day3', code: 'DAY 03', name: 'Day 3', items: [] },
+    day4: { id: 'day4', code: 'DAY 04', name: 'Day 4', items: [] },
+    day5: { id: 'day5', code: 'DAY 05', name: 'Day 5', items: [] }
   };
+}
+
+export function createDefaultSession() {
+  return {
+    selectedDay: 'day1',
+    muted: false,
+    setRestSec: 20,
+    exerciseRestSec: 120,
+    prepEnabled: true,
+    completedSets: {
+      day1: {},
+      day2: {},
+      day3: {},
+      day4: {},
+      day5: {}
+    }
+  };
+}
+
+export function createDefaultHistory() {
+  // Map of 'YYYY-MM-DD' -> { date, sets, exercises, dayKey, dayName, completed, manual, updatedAt }
+  return {};
 }
 
 function safeRead(key) {
@@ -72,48 +99,40 @@ export function loadWeekly() {
   const data = safeRead(STORAGE_KEYS.WEEKLY);
   const defaults = createDefaultWeekly();
   if (!data || typeof data !== 'object') return defaults;
-  return {
-    day1: { ...defaults.day1, ...(data.day1 || {}), items: Array.isArray(data.day1?.items) ? data.day1.items : [] },
-    day2: { ...defaults.day2, ...(data.day2 || {}), items: Array.isArray(data.day2?.items) ? data.day2.items : [] },
-    day3: { ...defaults.day3, ...(data.day3 || {}), items: Array.isArray(data.day3?.items) ? data.day3.items : [] }
-  };
+  const dpw = [3, 4, 5].includes(Number(data.daysPerWeek)) ? Number(data.daysPerWeek) : 3;
+  const out = { daysPerWeek: dpw };
+  for (const dk of ALL_DAY_KEYS) {
+    out[dk] = {
+      ...defaults[dk],
+      ...(data[dk] || {}),
+      items: Array.isArray(data[dk]?.items) ? data[dk].items : []
+    };
+  }
+  return out;
 }
 
 export function saveWeekly(weekly) {
   return safeWrite(STORAGE_KEYS.WEEKLY, weekly);
 }
 
-export function createDefaultSession() {
-  return {
-    selectedDay: 'day1',
-    muted: false,
-    setRestSec: 20,
-    exerciseRestSec: 120,
-    prepEnabled: true,
-    // completedSets[dayKey][itemUid] = [0, 1, ...] (0-based set indices completed)
-    completedSets: {
-      day1: {},
-      day2: {},
-      day3: {}
-    }
-  };
-}
-
 export function loadSessionState() {
   const data = safeRead(STORAGE_KEYS.SESSION);
   const defaults = createDefaultSession();
   if (!data || typeof data !== 'object') return defaults;
+  const completedSets = {};
+  for (const dk of ALL_DAY_KEYS) {
+    completedSets[dk] =
+      data.completedSets?.[dk] && typeof data.completedSets[dk] === 'object'
+        ? data.completedSets[dk]
+        : {};
+  }
   return {
-    selectedDay: ['day1', 'day2', 'day3'].includes(data.selectedDay) ? data.selectedDay : 'day1',
+    selectedDay: ALL_DAY_KEYS.includes(data.selectedDay) ? data.selectedDay : 'day1',
     muted: Boolean(data.muted),
     setRestSec: [10, 20, 30].includes(Number(data.setRestSec)) ? Number(data.setRestSec) : 20,
     exerciseRestSec: [60, 120, 180].includes(Number(data.exerciseRestSec)) ? Number(data.exerciseRestSec) : 120,
     prepEnabled: data.prepEnabled !== undefined ? Boolean(data.prepEnabled) : true,
-    completedSets: {
-      day1: data.completedSets?.day1 && typeof data.completedSets.day1 === 'object' ? data.completedSets.day1 : {},
-      day2: data.completedSets?.day2 && typeof data.completedSets.day2 === 'object' ? data.completedSets.day2 : {},
-      day3: data.completedSets?.day3 && typeof data.completedSets.day3 === 'object' ? data.completedSets.day3 : {}
-    }
+    completedSets
   };
 }
 
@@ -121,12 +140,22 @@ export function saveSessionState(session) {
   return safeWrite(STORAGE_KEYS.SESSION, session);
 }
 
+export function loadHistory() {
+  const data = safeRead(STORAGE_KEYS.HISTORY);
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : createDefaultHistory();
+}
+
+export function saveHistory(history) {
+  return safeWrite(STORAGE_KEYS.HISTORY, history);
+}
+
 export function loadUiPrefs() {
   const data = safeRead(STORAGE_KEYS.UI);
   return {
     layoutMode: data?.layoutMode || 'split',
     mobileTab: data?.mobileTab || 'bank',
-    mobileDay: data?.mobileDay || 'day1'
+    mobileDay: ALL_DAY_KEYS.includes(data?.mobileDay) ? data.mobileDay : 'day1',
+    theme: data?.theme === 'light' ? 'light' : 'dark'
   };
 }
 
@@ -141,4 +170,3 @@ export function clearAllSavedData() {
     // ignore
   }
 }
-
