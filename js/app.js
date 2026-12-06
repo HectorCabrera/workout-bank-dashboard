@@ -27,6 +27,12 @@ import {
   clearAllSavedData
 } from './storage.js';
 import { AudioBeeper, SessionChronometer } from './chronometer.js';
+import {
+  FOCUS_MODES,
+  getEligiblePool,
+  matchesFocusMode,
+  generateWeeklyPlan
+} from './generator.js';
 
 // ============================================================================
 // Application State
@@ -53,7 +59,14 @@ const state = {
   armedClearWeek: false,
   armedFactoryReset: false,
   dragPayload: null,
-  deferredInstallPrompt: null
+  deferredInstallPrompt: null,
+  generator: {
+    focusMode: 'full_body',
+    perDay: 5,
+    mixBias: 'balanced',
+    autoScaleByTier: true,
+    selectedGear: new Set()
+  }
 };
 
 const DAY_KEYS = ['day1', 'day2', 'day3'];
@@ -138,7 +151,17 @@ const el = {
   btnChronoStop: document.getElementById('btnChronoStop'),
   btnChronoReset: document.getElementById('btnChronoReset'),
   btnChronoMute: document.getElementById('btnChronoMute'),
-  btnChronoTestBeep: document.getElementById('btnChronoTestBeep')
+  btnChronoTestBeep: document.getElementById('btnChronoTestBeep'),
+  // Dynamic Plan Generator Modal
+  generatorModal: document.getElementById('generatorModal'),
+  genFocusOptions: document.getElementById('genFocusOptions'),
+  genPerDayGroup: document.getElementById('genPerDayGroup'),
+  genMixGroup: document.getElementById('genMixGroup'),
+  genGearChips: document.getElementById('genGearChips'),
+  btnGenAllGear: document.getElementById('btnGenAllGear'),
+  genAutoScale: document.getElementById('genAutoScale'),
+  genTelemetryBox: document.getElementById('genTelemetryBox'),
+  btnRunGenerator: document.getElementById('btnRunGenerator')
 };
 
 const CHRONO_RING_CIRCUMFERENCE = 2 * Math.PI * 86; // ~540.354
@@ -913,7 +936,7 @@ function renderSessionTab() {
         <span class="micro-label">${activeDay.code} // NO WORKOUT SCHEDULED</span>
         <p>${escapeHtml(activeDay.name)} has no exercises yet. Build your week in the 3-Day Builder or load the Beginner starter plan.</p>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
-          <button type="button" class="btn btn-primary" data-session-action="starter">Load Starter Plan</button>
+          <button type="button" class="btn btn-primary" data-session-action="starter">Generate Weekly Plan</button>
           <button type="button" class="btn" data-session-action="builder">Open 3-Day Builder</button>
         </div>
       </div>
@@ -1113,37 +1136,97 @@ function updateScheduledItem(dayKey, uid, patch) {
   renderSessionTab();
 }
 
-function loadStarterPlan() {
-  // Build a balanced Beginner 3-day routine from currently available Beginner exercises
-  const byName = (needle) =>
-    state.bank.find((ex) => ex.exercise.toLowerCase().includes(needle.toLowerCase()));
+function getOrderedGearList() {
+  const preferredGear = ['None', 'Mat', 'Push-up Handles', 'Yoga Blocks', 'Kettlebell', 'Resistance Bar'];
+  const discoveredGear = new Set();
+  state.bank.forEach((ex) => parseGearTags(ex.gearOptions).forEach((g) => discoveredGear.add(g)));
+  return [
+    ...preferredGear.filter((g) => discoveredGear.has(g)),
+    ...Array.from(discoveredGear).filter((g) => !preferredGear.includes(g)).sort()
+  ];
+}
 
-  const plan = {
-    day1: ['Static Beast Hold', 'Wall Sit', 'Straight-Arm Bar Pull-Apart Hold'],
-    day2: ['Supported Deep Squat', 'Straight-Arm High Plank', 'Glute Bridge Hold'],
-    day3: ['Crab Base Hold', 'Kettlebell Suitcase Stand', 'Wall Sit']
-  };
+function renderGeneratorModal() {
+  // Sync Focus radio
+  const focusRadio = el.genFocusOptions.querySelector(`input[value="${state.generator.focusMode}"]`);
+  if (focusRadio) focusRadio.checked = true;
 
-  DAY_KEYS.forEach((dk) => {
-    state.weekly[dk].items = [];
-    state.session.completedSets[dk] = {};
-    plan[dk].forEach((name) => {
-      const ex = byName(name);
-      if (ex) {
-        state.weekly[dk].items.push({
-          uid: `sched-${dk}-${Math.random().toString(36).slice(2, 8)}`,
-          exerciseId: ex.id,
-          sets: 3,
-          target: defaultTargetForExercise(ex)
-        });
-      }
-    });
+  // Sync Per-Day buttons
+  el.genPerDayGroup.querySelectorAll('[data-gen-perday]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.genPerday) === state.generator.perDay);
   });
 
-  state.unlockedTiers.Beginner = true;
+  // Sync Mix buttons
+  el.genMixGroup.querySelectorAll('[data-gen-mix]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.genMix === state.generator.mixBias);
+  });
+
+  el.genAutoScale.checked = Boolean(state.generator.autoScaleByTier);
+
+  // Render Gear chips
+  const gearList = getOrderedGearList();
+  el.genGearChips.innerHTML = gearList
+    .map((gear) => {
+      const active = state.generator.selectedGear.has(gear);
+      return `<button type="button" class="filter-chip${active ? ' active' : ''}" data-gen-gear="${escapeHtml(gear)}">${escapeHtml(gear)}</button>`;
+    })
+    .join('');
+
+  // Live pool telemetry
+  const pool = getEligiblePool(state.bank, state.unlockedTiers, state.generator.selectedGear);
+  const focusPool = pool.filter((ex) => matchesFocusMode(ex, state.generator.focusMode));
+  const unlockedNames = TIER_ORDER.filter((t) => state.unlockedTiers[t]).join(', ') || 'None';
+  const focusLabel = FOCUS_MODES[state.generator.focusMode]?.label || 'Full Body';
+
+  if (pool.length === 0) {
+    el.genTelemetryBox.className = 'gen-telemetry-box warn';
+    el.genTelemetryBox.textContent = `0 UNLOCKED EXERCISES MATCH CURRENT TIERS (${unlockedNames}) & EQUIPMENT. Unlock a tier or click "All Gear".`;
+    el.btnRunGenerator.disabled = true;
+  } else {
+    const actualPerDay = Math.min(state.generator.perDay, pool.length);
+    const note =
+      focusPool.length < state.generator.perDay && state.generator.focusMode !== 'full_body'
+        ? ` · Will supplement with full unlocked pool to reach ${actualPerDay}/day`
+        : '';
+    el.genTelemetryBox.className = 'gen-telemetry-box';
+    el.genTelemetryBox.textContent = `POOL: ${pool.length} UNLOCKED MOVES (${unlockedNames}) · ${focusPool.length} MATCH ${focusLabel.toUpperCase()} · OUTPUT: ${actualPerDay} MOVES/DAY${note}`;
+    el.btnRunGenerator.disabled = false;
+  }
+}
+
+function openGeneratorModal() {
+  // Pre-sync with any active Gear filter from Bank Explorer
+  state.generator.selectedGear = new Set(state.filters.gear);
+  renderGeneratorModal();
+  openModal(el.generatorModal);
+}
+
+function runDynamicGenerator() {
+  const res = generateWeeklyPlan({
+    bank: state.bank,
+    unlockedTiers: state.unlockedTiers,
+    focusMode: state.generator.focusMode,
+    perDay: state.generator.perDay,
+    mixBias: state.generator.mixBias,
+    autoScaleByTier: state.generator.autoScaleByTier,
+    selectedGear: state.generator.selectedGear
+  });
+
+  if (!res.ok) {
+    showToast(res.reason || 'Unable to generate plan.', 'amber');
+    return;
+  }
+
+  DAY_KEYS.forEach((dk) => {
+    state.weekly[dk].items = res.days[dk];
+    state.session.completedSets[dk] = {};
+  });
+
   persistAll();
+  closeModal(el.generatorModal);
   renderAll();
-  showToast('Loaded balanced Beginner 3-day starter routine.');
+  const focusLabel = FOCUS_MODES[state.generator.focusMode]?.label || 'Full Body';
+  showToast(`Generated ${focusLabel} week (${res.perDayActual} moves/day).`);
 }
 
 // ============================================================================
@@ -1617,7 +1700,50 @@ function wireEvents() {
   el.btnImportCsv.addEventListener('click', () => openModal(el.importModal));
   el.btnExportCsv.addEventListener('click', exportCsv);
   el.btnSystemModal.addEventListener('click', () => openModal(el.systemModal));
-  el.btnStarterPlan.addEventListener('click', loadStarterPlan);
+  el.btnStarterPlan.addEventListener('click', openGeneratorModal);
+
+  // Dynamic Generator Modal Controls
+  el.genFocusOptions.addEventListener('change', (e) => {
+    if (e.target.name === 'genFocus') {
+      state.generator.focusMode = e.target.value;
+      renderGeneratorModal();
+    }
+  });
+
+  el.genPerDayGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-gen-perday]');
+    if (!btn) return;
+    state.generator.perDay = Number(btn.dataset.genPerday);
+    renderGeneratorModal();
+  });
+
+  el.genMixGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-gen-mix]');
+    if (!btn) return;
+    state.generator.mixBias = btn.dataset.genMix;
+    renderGeneratorModal();
+  });
+
+  el.genGearChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-gen-gear]');
+    if (!chip) return;
+    const gear = chip.dataset.genGear;
+    if (state.generator.selectedGear.has(gear)) state.generator.selectedGear.delete(gear);
+    else state.generator.selectedGear.add(gear);
+    renderGeneratorModal();
+  });
+
+  el.btnGenAllGear.addEventListener('click', () => {
+    state.generator.selectedGear.clear();
+    renderGeneratorModal();
+  });
+
+  el.genAutoScale.addEventListener('change', () => {
+    state.generator.autoScaleByTier = el.genAutoScale.checked;
+    renderGeneratorModal();
+  });
+
+  el.btnRunGenerator.addEventListener('click', runDynamicGenerator);
 
   el.btnClearWeek.addEventListener('click', () => {
     if (!state.armedClearWeek) {
@@ -1729,7 +1855,7 @@ function wireEvents() {
     });
   });
 
-  [el.exerciseModal, el.importModal, el.systemModal].forEach((backdrop) => {
+  [el.exerciseModal, el.importModal, el.systemModal, el.generatorModal].forEach((backdrop) => {
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) closeModal(backdrop);
     });
@@ -1737,7 +1863,7 @@ function wireEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      [el.exerciseModal, el.importModal, el.systemModal].forEach(closeModal);
+      [el.exerciseModal, el.importModal, el.systemModal, el.generatorModal].forEach(closeModal);
     }
   });
 
@@ -1754,7 +1880,7 @@ function wireEvents() {
     const actionBtn = e.target.closest('[data-session-action]');
     if (actionBtn) {
       if (actionBtn.dataset.sessionAction === 'starter') {
-        loadStarterPlan();
+        openGeneratorModal();
       } else if (actionBtn.dataset.sessionAction === 'builder') {
         state.ui.layoutMode = 'split';
         state.ui.mobileTab = 'weekly';

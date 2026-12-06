@@ -2357,3 +2357,85 @@ textarea.input-field {
     flex: 1 1 76px;
   }
 }
+
+/* ==========================================================================
+   Dynamic Weekly Plan Generator Modal
+   ========================================================================== */
+.gen-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gen-card {
+  flex: none;
+  padding: 9px 10px;
+}
+
+.gen-seg-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--line-mid);
+  background: var(--bg-input);
+  padding: 2px;
+  gap: 2px;
+}
+
+.gen-seg-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 7px 6px;
+  transition: all 130ms ease;
+}
+
+.gen-seg-btn:hover {
+  color: var(--text-primary);
+  background: rgba(79, 209, 249, 0.08);
+}
+
+.gen-seg-btn.active {
+  background: var(--cyan);
+  color: var(--bg-void);
+}
+
+.gen-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-subtle);
+  background: var(--bg-input);
+  cursor: pointer;
+}
+
+.gen-checkbox-row input {
+  margin-top: 2px;
+  accent-color: var(--cyan);
+}
+
+.gen-telemetry-box {
+  padding: 9px 11px;
+  border-left: 3px solid var(--cyan);
+  background: rgba(79, 209, 249, 0.08);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cyan-bright);
+  line-height: 1.45;
+}
+
+.gen-telemetry-box.warn {
+  border-left-color: var(--amber);
+  background: var(--amber-dim);
+  color: var(--amber-soft);
+}
+
+@media (max-width: 600px) {
+  .gen-option-grid {
+    grid-template-columns: 1fr;
+  }
+}

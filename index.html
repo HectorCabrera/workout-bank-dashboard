@@ -153,7 +153,7 @@
             </h2>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="btnStarterPlan" class="btn btn-sm" title="Populate a balanced Beginner 3-day starter routine">Starter Plan</button>
+            <button type="button" id="btnStarterPlan" class="btn btn-sm btn-primary" title="Generate a rule-balanced 3-day weekly workout plan">Generate Plan</button>
             <button type="button" id="btnClearWeek" class="btn btn-sm btn-ghost" title="Clear all 3 workout days">Clear Week</button>
           </div>
         </div>
@@ -457,6 +457,92 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn" data-close-modal="systemModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DYNAMIC WEEKLY PLAN GENERATOR -->
+  <div class="modal-backdrop" id="generatorModal" role="dialog" aria-modal="true" aria-labelledby="generatorModalTitle">
+    <div class="modal hud-frame">
+      <div class="modal-header">
+        <div>
+          <span class="micro-label">SYS // RULE-BASED WEEKLY GENERATOR</span>
+          <h2 class="modal-title" id="generatorModalTitle">Generate 3-Day Plan</h2>
+        </div>
+        <button type="button" class="btn btn-icon btn-ghost" data-close-modal="generatorModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <span class="form-label">Weekly Focus</span>
+          <div class="gen-option-grid" id="genFocusOptions" role="radiogroup" aria-label="Weekly Focus">
+            <label class="radio-card gen-card">
+              <input type="radio" name="genFocus" value="full_body" checked />
+              <div>
+                <strong class="mono" style="font-size:11.5px;">FULL BODY</strong>
+                <div style="font-size:11.5px; color:var(--text-secondary);">Balanced Upper, Lower &amp; Core every day.</div>
+              </div>
+            </label>
+            <label class="radio-card gen-card">
+              <input type="radio" name="genFocus" value="lower_core" />
+              <div>
+                <strong class="mono" style="font-size:11.5px;">LOWER BODY + CORE</strong>
+                <div style="font-size:11.5px; color:var(--text-secondary);">Legs, hips, glutes, posterior &amp; core.</div>
+              </div>
+            </label>
+            <label class="radio-card gen-card">
+              <input type="radio" name="genFocus" value="upper_core" />
+              <div>
+                <strong class="mono" style="font-size:11.5px;">UPPER BODY + CORE</strong>
+                <div style="font-size:11.5px; color:var(--text-secondary);">Shoulders, chest, upper back &amp; core.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-field">
+            <span class="form-label">Exercises Per Day</span>
+            <div class="gen-seg-group" id="genPerDayGroup" role="group" aria-label="Exercises per day">
+              <button type="button" class="gen-seg-btn" data-gen-perday="3">3</button>
+              <button type="button" class="gen-seg-btn" data-gen-perday="4">4</button>
+              <button type="button" class="gen-seg-btn active" data-gen-perday="5">5</button>
+              <button type="button" class="gen-seg-btn" data-gen-perday="6">6</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <span class="form-label">Iso / Ani Mix</span>
+            <div class="gen-seg-group" id="genMixGroup" role="group" aria-label="Isometric vs Animalistic balance">
+              <button type="button" class="gen-seg-btn active" data-gen-mix="balanced">50/50</button>
+              <button type="button" class="gen-seg-btn" data-gen-mix="iso">70% ISO</button>
+              <button type="button" class="gen-seg-btn" data-gen-mix="ani">70% ANI</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="form-label">Available Equipment <span style="color:var(--text-muted);">(empty = all gear)</span></span>
+            <button type="button" id="btnGenAllGear" class="btn btn-sm btn-ghost">All Gear</button>
+          </div>
+          <div class="chip-group" id="genGearChips" role="group" aria-label="Available equipment for generator"></div>
+        </div>
+
+        <label class="gen-checkbox-row">
+          <input type="checkbox" id="genAutoScale" checked />
+          <div>
+            <strong class="mono" style="font-size:11px; color:var(--text-primary);">AUTO-SCALE SETS &amp; HOLD/REPS BY TIER</strong>
+            <div style="font-size:11.5px; color:var(--text-secondary);">Beginner: 3&times;30s &middot; Intermediate: 3&times;40s &middot; Complex: 4&times;45s</div>
+          </div>
+        </label>
+
+        <div class="gen-telemetry-box" id="genTelemetryBox">
+          <!-- Live pool summary rendered by app.js -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="generatorModal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnRunGenerator">Generate 3-Day Plan</button>
       </div>
     </div>
   </div>

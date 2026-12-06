@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tet-kinetic-v2';
+const CACHE_NAME = 'tet-kinetic-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const APP_SHELL = [
   './js/seed-data.js',
   './js/storage.js',
   './js/chronometer.js',
+  './js/generator.js',
   './js/app.js',
   './icons/icon.svg',
   './icons/icon-192.png',
