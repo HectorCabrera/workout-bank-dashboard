@@ -211,38 +211,82 @@
         </div>
 
         <div class="session-grid">
-          <!-- Left: Chronometer HUD -->
+          <!-- Left: Guided Hold & Rest Interval Timer HUD -->
           <div class="chrono-column">
             <div class="chrono-card" id="chronoCard">
               <div class="chrono-card-head">
-                <span class="micro-label">SYS // CHRONOMETER</span>
+                <span class="micro-label">SYS // HOLD &amp; INTERVAL TIMER</span>
                 <span class="chrono-status-badge" id="chronoStatusBadge">STANDBY</span>
+              </div>
+
+              <!-- Active Exercise & Set Banner -->
+              <div class="timer-active-banner" id="timerActiveBanner">
+                <span class="micro-label">ACTIVE MOVE</span>
+                <div class="timer-active-title" id="timerActiveTitle">Select or generate a workout</div>
+                <div class="timer-active-sub mono" id="timerActiveSub">—</div>
               </div>
 
               <div class="chrono-dial-wrap">
                 <svg class="chrono-dial" viewBox="0 0 200 200" aria-hidden="true">
                   <circle class="dial-track" cx="100" cy="100" r="86" />
-                  <!-- 10-second pre-roll warning arc (50s -> 60s = last 1/6 of circle) -->
-                  <circle class="dial-preroll-zone" cx="100" cy="100" r="86" stroke-dasharray="90.06 540.35" stroke-dashoffset="-450.29" />
-                  <circle class="dial-progress" id="chronoRingProgress" cx="100" cy="100" r="86" stroke-dasharray="540.35" stroke-dashoffset="540.35" />
+                  <circle class="dial-progress" id="chronoRingProgress" cx="100" cy="100" r="86" stroke-dasharray="540.35" stroke-dashoffset="0" />
                 </svg>
                 <div class="chrono-readout-center">
-                  <div class="chrono-time mono" id="chronoTimeDisplay" aria-live="off">00:00.0</div>
-                  <div class="chrono-sub-alert mono" id="chronoSubAlert">NEXT ROLL: 60s</div>
+                  <div class="chrono-time mono" id="chronoTimeDisplay" aria-live="off">00:30.0</div>
+                  <div class="chrono-sub-alert mono" id="chronoSubAlert">HOLD READY</div>
+                  <div class="chrono-elapsed mono" id="chronoElapsedDisplay">SESSION 00:00</div>
                 </div>
               </div>
 
-              <div class="chrono-controls">
+              <!-- Rep-based exercise quick action (shown only on rep-based moves) -->
+              <button type="button" id="btnRepFinishSet" class="btn btn-primary chrono-btn" hidden>Finish Set &rarr; Start Rest</button>
+
+              <div class="chrono-controls chrono-controls-4">
                 <button type="button" id="btnChronoStart" class="btn btn-primary chrono-btn">Start</button>
                 <button type="button" id="btnChronoStop" class="btn btn-amber chrono-btn" disabled>Stop</button>
+                <button type="button" id="btnChronoSkip" class="btn chrono-btn" disabled title="Skip current phase">Skip</button>
                 <button type="button" id="btnChronoReset" class="btn chrono-btn">Reset</button>
               </div>
 
-              <div class="chrono-audio-row">
-                <button type="button" id="btnChronoMute" class="btn btn-sm" aria-pressed="false">Beep: ON</button>
-                <button type="button" id="btnChronoTestBeep" class="btn btn-sm btn-ghost">Test Beep</button>
+              <!-- Next Up Preview during Exercise Rest -->
+              <div class="timer-nextup-box" id="timerNextUpBox" hidden></div>
+
+              <!-- Timer Configuration Controls -->
+              <div class="timer-config-grid">
+                <div class="timer-config-row">
+                  <span class="micro-label">Hold Time</span>
+                  <div class="hold-adjust-group">
+                    <button type="button" id="btnHoldMinus" class="btn btn-sm" aria-label="Decrease hold by 5 seconds">-5s</button>
+                    <span class="hold-val-pill mono" id="timerHoldVal">30s</span>
+                    <button type="button" id="btnHoldPlus" class="btn btn-sm" aria-label="Increase hold by 5 seconds">+5s</button>
+                  </div>
+                </div>
+
+                <div class="timer-config-row">
+                  <span class="micro-label">Set Rest</span>
+                  <div class="gen-seg-group timer-seg" id="setRestGroup" role="group" aria-label="Rest time between sets">
+                    <button type="button" class="gen-seg-btn" data-set-rest="10">10s</button>
+                    <button type="button" class="gen-seg-btn active" data-set-rest="20">20s</button>
+                    <button type="button" class="gen-seg-btn" data-set-rest="30">30s</button>
+                  </div>
+                </div>
+
+                <div class="timer-config-row">
+                  <span class="micro-label">Ex. Rest</span>
+                  <div class="gen-seg-group timer-seg" id="exRestGroup" role="group" aria-label="Rest time between exercises">
+                    <button type="button" class="gen-seg-btn" data-ex-rest="60">1m</button>
+                    <button type="button" class="gen-seg-btn active" data-ex-rest="120">2m</button>
+                    <button type="button" class="gen-seg-btn" data-ex-rest="180">3m</button>
+                  </div>
+                </div>
               </div>
-              <div class="chrono-note micro-label">AUDIO CUE: BEEPS 10s BEFORE EACH MINUTE ROLL (:50–:59) + CHIME ON :00</div>
+
+              <div class="chrono-audio-row">
+                <button type="button" id="btnPrepToggle" class="btn btn-sm" aria-pressed="true">Prep 5s: ON</button>
+                <button type="button" id="btnChronoMute" class="btn btn-sm" aria-pressed="false">Beep: ON</button>
+                <button type="button" id="btnChronoTestBeep" class="btn btn-sm btn-ghost">Test</button>
+              </div>
+              <div class="chrono-note micro-label">BEEPS FINAL 5s (3s ON 10s REST) &middot; AUTO-CHECKS SETS ON HOLD COMPLETE</div>
             </div>
 
             <!-- Selected Workout Equipment & Mix Quick Reference -->

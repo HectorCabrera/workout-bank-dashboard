@@ -2439,3 +2439,149 @@ textarea.input-field {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Guided Hold & Rest Interval Timer Additions
+   ========================================================================== */
+.timer-active-banner {
+  background: rgba(6, 10, 16, 0.72);
+  border: 1px solid var(--line-subtle);
+  border-left: 2px solid var(--cyan);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timer-active-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timer-active-sub {
+  font-size: 11px;
+  color: var(--cyan-bright);
+}
+
+.chrono-elapsed {
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  margin-top: 2px;
+}
+
+.chrono-controls-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.chrono-controls-4 .chrono-btn {
+  padding: 6px 4px;
+  font-size: 11px;
+}
+
+/* Phase-specific dial & card accents */
+.chrono-card.phase-prep .dial-progress {
+  stroke: #f0f6fc;
+}
+.chrono-card.phase-hold .dial-progress {
+  stroke: var(--cyan);
+}
+.chrono-card.phase-set_rest {
+  border-color: rgba(56, 228, 174, 0.55);
+}
+.chrono-card.phase-set_rest .dial-progress {
+  stroke: var(--teal);
+}
+.chrono-card.phase-set_rest .chrono-status-badge {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-dim);
+}
+.chrono-card.phase-exercise_rest {
+  border-color: rgba(167, 139, 250, 0.55);
+}
+.chrono-card.phase-exercise_rest .dial-progress {
+  stroke: var(--hybrid);
+}
+.chrono-card.phase-exercise_rest .chrono-status-badge {
+  border-color: var(--hybrid);
+  color: #d6c8ff;
+  background: var(--hybrid-dim);
+}
+.chrono-card.phase-complete {
+  border-color: var(--teal);
+  box-shadow: 0 0 24px rgba(56, 228, 174, 0.22);
+}
+
+.timer-config-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+}
+
+.timer-config-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.timer-seg {
+  width: 156px;
+}
+
+.timer-seg .gen-seg-btn {
+  padding: 5px 4px;
+  font-size: 10.5px;
+}
+
+.hold-adjust-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hold-val-pill {
+  min-width: 52px;
+  text-align: center;
+  padding: 4px 8px;
+  border: 1px solid var(--line-mid);
+  background: var(--bg-input);
+  color: var(--cyan-bright);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timer-nextup-box {
+  border-left: 3px solid var(--hybrid);
+  border-top: 1px solid rgba(167, 139, 250, 0.25);
+  border-right: 1px solid rgba(167, 139, 250, 0.2);
+  border-bottom: 1px solid rgba(167, 139, 250, 0.25);
+  background: rgba(167, 139, 250, 0.08);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.timer-nextup-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.session-ex-card.active-focus {
+  border-color: var(--cyan);
+  box-shadow: inset 2px 0 0 var(--cyan), 0 0 18px rgba(79, 209, 249, 0.1);
+}

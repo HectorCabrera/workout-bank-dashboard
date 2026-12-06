@@ -87,6 +87,9 @@ export function createDefaultSession() {
   return {
     selectedDay: 'day1',
     muted: false,
+    setRestSec: 20,
+    exerciseRestSec: 120,
+    prepEnabled: true,
     // completedSets[dayKey][itemUid] = [0, 1, ...] (0-based set indices completed)
     completedSets: {
       day1: {},
@@ -103,6 +106,9 @@ export function loadSessionState() {
   return {
     selectedDay: ['day1', 'day2', 'day3'].includes(data.selectedDay) ? data.selectedDay : 'day1',
     muted: Boolean(data.muted),
+    setRestSec: [10, 20, 30].includes(Number(data.setRestSec)) ? Number(data.setRestSec) : 20,
+    exerciseRestSec: [60, 120, 180].includes(Number(data.exerciseRestSec)) ? Number(data.exerciseRestSec) : 120,
+    prepEnabled: data.prepEnabled !== undefined ? Boolean(data.prepEnabled) : true,
     completedSets: {
       day1: data.completedSets?.day1 && typeof data.completedSets.day1 === 'object' ? data.completedSets.day1 : {},
       day2: data.completedSets?.day2 && typeof data.completedSets.day2 === 'object' ? data.completedSets.day2 : {},

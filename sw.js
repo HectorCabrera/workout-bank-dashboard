@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tet-kinetic-v3';
+const CACHE_NAME = 'tet-kinetic-v4';
 const APP_SHELL = [
   './',
   './index.html',
