@@ -224,9 +224,15 @@
                 <span class="chrono-status-badge" id="chronoStatusBadge">STANDBY</span>
               </div>
 
-              <!-- Active Exercise & Set Banner -->
+              <!-- Timer Mode Switch: Guided Workout Circuit vs Standalone -->
+              <div class="gen-seg-group" id="timerModeGroup" role="group" aria-label="Timer Mode">
+                <button type="button" class="gen-seg-btn active" data-timer-mode="guided">Workout Guided</button>
+                <button type="button" class="gen-seg-btn" data-timer-mode="standalone">Standalone</button>
+              </div>
+
+              <!-- Active Exercise & Set Banner (or Standalone Interval Banner) -->
               <div class="timer-active-banner" id="timerActiveBanner">
-                <span class="micro-label">ACTIVE MOVE</span>
+                <span class="micro-label" id="timerActiveBannerLabel">ACTIVE MOVE // CIRCUIT</span>
                 <div class="timer-active-title" id="timerActiveTitle">Select or generate a workout</div>
                 <div class="timer-active-sub mono" id="timerActiveSub">—</div>
               </div>
@@ -243,7 +249,7 @@
                 </div>
               </div>
 
-              <!-- Rep-based exercise quick action (shown only on rep-based moves) -->
+              <!-- Rep-based exercise quick action (shown only on rep-based moves in Guided mode) -->
               <button type="button" id="btnRepFinishSet" class="btn btn-primary chrono-btn" hidden>Finish Set &rarr; Start Rest</button>
 
               <div class="chrono-controls chrono-controls-4">
@@ -253,7 +259,7 @@
                 <button type="button" id="btnChronoReset" class="btn chrono-btn">Reset</button>
               </div>
 
-              <!-- Next Up Preview during Exercise Rest -->
+              <!-- Next Up Preview during Rest in Guided mode -->
               <div class="timer-nextup-box" id="timerNextUpBox" hidden></div>
 
               <!-- Timer Configuration Controls -->
@@ -264,21 +270,22 @@
                     <button type="button" id="btnHoldMinus" class="btn btn-sm" aria-label="Decrease hold by 5 seconds">-5s</button>
                     <span class="hold-val-pill mono" id="timerHoldVal">30s</span>
                     <button type="button" id="btnHoldPlus" class="btn btn-sm" aria-label="Increase hold by 5 seconds">+5s</button>
+                    <button type="button" id="btnHoldAuto" class="btn btn-sm btn-ghost" hidden title="Reset to each exercise's saved hold target">Auto</button>
                   </div>
                 </div>
 
                 <div class="timer-config-row">
-                  <span class="micro-label">Set Rest</span>
-                  <div class="gen-seg-group timer-seg" id="setRestGroup" role="group" aria-label="Rest time between sets">
+                  <span class="micro-label" id="setRestLabel">Move Rest</span>
+                  <div class="gen-seg-group timer-seg" id="setRestGroup" role="group" aria-label="Short rest time between exercises">
                     <button type="button" class="gen-seg-btn" data-set-rest="10">10s</button>
                     <button type="button" class="gen-seg-btn active" data-set-rest="20">20s</button>
                     <button type="button" class="gen-seg-btn" data-set-rest="30">30s</button>
                   </div>
                 </div>
 
-                <div class="timer-config-row">
-                  <span class="micro-label">Ex. Rest</span>
-                  <div class="gen-seg-group timer-seg" id="exRestGroup" role="group" aria-label="Rest time between exercises">
+                <div class="timer-config-row" id="exRestRow">
+                  <span class="micro-label">Round Rest</span>
+                  <div class="gen-seg-group timer-seg" id="exRestGroup" role="group" aria-label="Long rest time between rounds">
                     <button type="button" class="gen-seg-btn" data-ex-rest="60">1m</button>
                     <button type="button" class="gen-seg-btn active" data-ex-rest="120">2m</button>
                     <button type="button" class="gen-seg-btn" data-ex-rest="180">3m</button>
@@ -291,7 +298,7 @@
                 <button type="button" id="btnChronoMute" class="btn btn-sm" aria-pressed="false">Beep: ON</button>
                 <button type="button" id="btnChronoTestBeep" class="btn btn-sm btn-ghost">Test</button>
               </div>
-              <div class="chrono-note micro-label">BEEPS FINAL 5s (3s ON 10s REST) &middot; AUTO-CHECKS SETS ON HOLD COMPLETE</div>
+              <div class="chrono-note micro-label" id="chronoNoteText">CIRCUIT MODE: CYCLES 1 SET PER EXERCISE &middot; BEEPS FINAL 5s</div>
             </div>
 
             <!-- Selected Workout Equipment & Mix Quick Reference -->

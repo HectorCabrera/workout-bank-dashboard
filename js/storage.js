@@ -37,6 +37,8 @@ export function createDefaultSession() {
     setRestSec: 20,
     exerciseRestSec: 120,
     prepEnabled: true,
+    timerMode: 'guided',
+    customHoldSec: null,
     completedSets: {
       day1: {},
       day2: {},
@@ -126,12 +128,15 @@ export function loadSessionState() {
         ? data.completedSets[dk]
         : {};
   }
+  const parsedCustomHold = data.customHoldSec === null || data.customHoldSec === undefined ? NaN : Number(data.customHoldSec);
   return {
     selectedDay: ALL_DAY_KEYS.includes(data.selectedDay) ? data.selectedDay : 'day1',
     muted: Boolean(data.muted),
     setRestSec: [10, 20, 30].includes(Number(data.setRestSec)) ? Number(data.setRestSec) : 20,
     exerciseRestSec: [60, 120, 180].includes(Number(data.exerciseRestSec)) ? Number(data.exerciseRestSec) : 120,
     prepEnabled: data.prepEnabled !== undefined ? Boolean(data.prepEnabled) : true,
+    timerMode: data.timerMode === 'standalone' ? 'standalone' : 'guided',
+    customHoldSec: Number.isFinite(parsedCustomHold) && parsedCustomHold >= 5 && parsedCustomHold <= 300 ? parsedCustomHold : null,
     completedSets
   };
 }

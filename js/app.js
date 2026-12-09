@@ -86,7 +86,7 @@ const state = {
   },
   timer: {
     activeUid: null,
-    holdOverrideSec: null
+    standaloneInterval: 1
   },
   tracker: {
     year: new Date().getFullYear(),
@@ -177,6 +177,8 @@ const el = {
   btnResetSessionProgress: document.getElementById('btnResetSessionProgress'),
   chronoCard: document.getElementById('chronoCard'),
   chronoStatusBadge: document.getElementById('chronoStatusBadge'),
+  timerModeGroup: document.getElementById('timerModeGroup'),
+  timerActiveBannerLabel: document.getElementById('timerActiveBannerLabel'),
   timerActiveTitle: document.getElementById('timerActiveTitle'),
   timerActiveSub: document.getElementById('timerActiveSub'),
   chronoRingProgress: document.getElementById('chronoRingProgress'),
@@ -191,12 +193,16 @@ const el = {
   timerNextUpBox: document.getElementById('timerNextUpBox'),
   btnHoldMinus: document.getElementById('btnHoldMinus'),
   btnHoldPlus: document.getElementById('btnHoldPlus'),
+  btnHoldAuto: document.getElementById('btnHoldAuto'),
   timerHoldVal: document.getElementById('timerHoldVal'),
+  setRestLabel: document.getElementById('setRestLabel'),
   setRestGroup: document.getElementById('setRestGroup'),
+  exRestRow: document.getElementById('exRestRow'),
   exRestGroup: document.getElementById('exRestGroup'),
   btnPrepToggle: document.getElementById('btnPrepToggle'),
   btnChronoMute: document.getElementById('btnChronoMute'),
   btnChronoTestBeep: document.getElementById('btnChronoTestBeep'),
+  chronoNoteText: document.getElementById('chronoNoteText'),
   // Dynamic Plan Generator Modal
   generatorModal: document.getElementById('generatorModal'),
   genFocusOptions: document.getElementById('genFocusOptions'),
@@ -902,22 +908,40 @@ function getDaySessionStats(dayKey) {
   return { totalSets, doneSets, totalExercises, doneExercises, pct };
 }
 
+function getCircuitActiveRound(dayKey, validItems) {
+  let minRound = Infinity;
+  for (const item of validItems) {
+    const sets = Math.max(1, Number(item.sets) || 1);
+    const done = getCompletedSetsForItem(dayKey, item);
+    for (let r = 0; r < sets; r++) {
+      if (!done.includes(r)) {
+        if (r < minRound) minRound = r;
+        break;
+      }
+    }
+  }
+  return minRound === Infinity ? null : minRound;
+}
+
 function getActiveSessionContext() {
   const dayKey = state.session.selectedDay || 'day1';
   const day = state.weekly[dayKey];
   const validItems = day.items.filter((item) => Boolean(getExerciseById(item.exerciseId)));
 
   if (validItems.length === 0) {
-    return { dayKey, validItems, activeIdx: -1, activeItem: null, activeEx: null };
+    return { dayKey, validItems, activeIdx: -1, activeItem: null, activeEx: null, currentRound: 0 };
   }
+
+  const currentRound = getCircuitActiveRound(dayKey, validItems);
 
   let activeIdx = validItems.findIndex((i) => i.uid === state.timer.activeUid);
   if (activeIdx === -1) {
-    // Auto-select first incomplete exercise, else first exercise
-    activeIdx = validItems.findIndex((item) => {
-      const sets = Math.max(1, Number(item.sets) || 1);
-      return getCompletedSetsForItem(dayKey, item).length < sets;
-    });
+    if (currentRound !== null) {
+      activeIdx = validItems.findIndex((item) => {
+        const sets = Math.max(1, Number(item.sets) || 1);
+        return sets > currentRound && !getCompletedSetsForItem(dayKey, item).includes(currentRound);
+      });
+    }
     if (activeIdx === -1) activeIdx = 0;
     state.timer.activeUid = validItems[activeIdx].uid;
   }
@@ -927,7 +951,7 @@ function getActiveSessionContext() {
   const totalSets = Math.max(1, Number(activeItem.sets) || 1);
   const completed = getCompletedSetsForItem(dayKey, activeItem);
 
-  // Next uncompleted set index (0-based), or null if all sets of this exercise are done
+  // Next uncompleted set index (0-based) on the active exercise
   let nextSetIdx = null;
   for (let s = 0; s < totalSets; s++) {
     if (!completed.includes(s)) {
@@ -937,20 +961,9 @@ function getActiveSessionContext() {
   }
 
   const parsedHoldSec = parseHoldSecondsFromTarget(activeItem.target);
-  const isRepBased = parsedHoldSec === null && state.timer.holdOverrideSec === null;
-  const effectiveHoldSec = state.timer.holdOverrideSec ?? parsedHoldSec ?? 30;
-
-  // Find next incomplete exercise after activeIdx (or anywhere else)
-  let nextItem = null;
-  for (let offset = 1; offset < validItems.length; offset++) {
-    const cand = validItems[(activeIdx + offset) % validItems.length];
-    const cSets = Math.max(1, Number(cand.sets) || 1);
-    if (getCompletedSetsForItem(dayKey, cand).length < cSets) {
-      nextItem = cand;
-      break;
-    }
-  }
-  const nextEx = nextItem ? getExerciseById(nextItem.exerciseId) : null;
+  const hasCustomHold = state.session.customHoldSec !== null;
+  const isRepBased = parsedHoldSec === null && !hasCustomHold;
+  const effectiveHoldSec = hasCustomHold ? state.session.customHoldSec : (parsedHoldSec ?? 30);
 
   return {
     dayKey,
@@ -961,11 +974,11 @@ function getActiveSessionContext() {
     totalSets,
     completed,
     nextSetIdx,
+    currentRound: currentRound !== null ? currentRound : Math.max(0, totalSets - 1),
     parsedHoldSec,
+    hasCustomHold,
     isRepBased,
-    effectiveHoldSec,
-    nextItem,
-    nextEx
+    effectiveHoldSec
   };
 }
 
@@ -1005,38 +1018,95 @@ function advanceAfterCompletedSet({ skipped = false } = {}) {
   const ctx = getActiveSessionContext();
   if (!ctx.activeItem) return;
 
-  // Auto-mark the current uncompleted set done
+  const completedRound = ctx.nextSetIdx !== null ? ctx.nextSetIdx : ctx.currentRound;
   if (ctx.nextSetIdx !== null) {
     markSetCompleted(ctx.dayKey, ctx.activeItem, ctx.nextSetIdx);
   }
 
-  // Re-evaluate after marking set done
-  const after = getActiveSessionContext();
-  if (after.nextSetIdx !== null) {
-    // More sets remain on this same exercise -> Set Rest
+  // Circuit round-robin: look for the next exercise needing this SAME round (after activeIdx, then wrap within same round)
+  const items = ctx.validItems;
+  const needsRound = (item, r) => {
+    const sets = Math.max(1, Number(item.sets) || 1);
+    return sets > r && !getCompletedSetsForItem(ctx.dayKey, item).includes(r);
+  };
+
+  let nextSameRound = null;
+  for (let i = ctx.activeIdx + 1; i < items.length; i++) {
+    if (needsRound(items[i], completedRound)) {
+      nextSameRound = items[i];
+      break;
+    }
+  }
+  if (!nextSameRound) {
+    for (let i = 0; i <= ctx.activeIdx; i++) {
+      if (needsRound(items[i], completedRound)) {
+        nextSameRound = items[i];
+        break;
+      }
+    }
+  }
+
+  if (nextSameRound) {
+    // Move to next exercise in the same round -> Short Move Rest (10/20/30s)
+    // IMPORTANT: Keep state.session.customHoldSec sticky!
     if (!skipped) beeper.beep('holdComplete');
+    state.timer.activeUid = nextSameRound.uid;
     renderSessionTab();
     chronometer.loadPhase('set_rest', state.session.setRestSec, true);
-    showToast(`Set complete! Rest ${state.session.setRestSec}s.`);
-  } else if (after.nextItem) {
-    // Exercise finished, another incomplete exercise remains -> advance pointer & start Exercise Rest
-    if (!skipped) beeper.beep('holdComplete');
-    state.timer.activeUid = after.nextItem.uid;
-    state.timer.holdOverrideSec = null;
-    renderSessionTab();
-    chronometer.loadPhase('exercise_rest', state.session.exerciseRestSec, true);
-    const mins = Math.round(state.session.exerciseRestSec / 60);
-    showToast(`Exercise complete! Rest ${mins}m before ${after.nextEx?.exercise || 'next move'}.`);
-  } else {
-    // Entire workout finished!
-    if (!skipped) beeper.beep('sessionComplete');
-    renderSessionTab();
-    chronometer.loadPhase('complete', 0, false);
-    showToast('Session complete! All sets finished.');
+    const nextEx = getExerciseById(nextSameRound.exerciseId);
+    showToast(`Rest ${state.session.setRestSec}s → Next: ${nextEx?.exercise || 'next move'}.`);
+    return;
   }
+
+  // Current round is finished! Find the lowest remaining incomplete round across all exercises
+  const nextRound = getCircuitActiveRound(ctx.dayKey, items);
+  if (nextRound !== null) {
+    const nextRoundFirst = items.find((item) => needsRound(item, nextRound));
+    if (nextRoundFirst) {
+      if (!skipped) beeper.beep('holdComplete');
+      state.timer.activeUid = nextRoundFirst.uid;
+      renderSessionTab();
+      chronometer.loadPhase('exercise_rest', state.session.exerciseRestSec, true);
+      const mins = Math.round(state.session.exerciseRestSec / 60);
+      showToast(`Round ${completedRound + 1} complete! Rest ${mins}m before Round ${nextRound + 1}.`);
+      return;
+    }
+  }
+
+  // All sets of all exercises completed!
+  if (!skipped) beeper.beep('sessionComplete');
+  renderSessionTab();
+  chronometer.loadPhase('complete', 0, false);
+  showToast('Session complete! All rounds finished.');
+}
+
+function getStandaloneHoldSec() {
+  return state.session.customHoldSec ?? 30;
 }
 
 function handleTimerPhaseComplete(finishedPhase, { skipped = false } = {}) {
+  const isStandalone = state.session.timerMode === 'standalone';
+
+  if (isStandalone) {
+    if (finishedPhase === 'prep') {
+      if (!skipped) beeper.beep('go');
+      chronometer.loadPhase('hold', getStandaloneHoldSec(), true);
+      return;
+    }
+    if (finishedPhase === 'hold') {
+      if (!skipped) beeper.beep('holdComplete');
+      chronometer.loadPhase('set_rest', state.session.setRestSec, true);
+      return;
+    }
+    if (finishedPhase === 'set_rest' || finishedPhase === 'exercise_rest') {
+      if (!skipped) beeper.beep('go');
+      state.timer.standaloneInterval += 1;
+      chronometer.loadPhase('hold', getStandaloneHoldSec(), true);
+      return;
+    }
+    return;
+  }
+
   if (finishedPhase === 'prep') {
     const ctx = getActiveSessionContext();
     if (!skipped) beeper.beep('go');
@@ -1057,7 +1127,7 @@ function handleTimerPhaseComplete(finishedPhase, { skipped = false } = {}) {
     const ctx = getActiveSessionContext();
     if (!skipped) beeper.beep('go');
     if (!ctx.activeItem) {
-      chronometer.loadPhase('idle', 30, false);
+      chronometer.loadPhase('idle', state.session.customHoldSec ?? 30, false);
       return;
     }
     if (ctx.isRepBased) {
@@ -1070,10 +1140,19 @@ function handleTimerPhaseComplete(finishedPhase, { skipped = false } = {}) {
 }
 
 function syncIdleTimerToActiveExercise() {
+  if (state.session.timerMode === 'standalone') {
+    if (chronometer.phase === 'idle' || chronometer.phase === 'rep_wait' || chronometer.phase === 'complete') {
+      chronometer.loadPhase('idle', getStandaloneHoldSec(), false);
+    } else {
+      chronometer.emitTick();
+    }
+    return;
+  }
+
   const ctx = getActiveSessionContext();
   if (chronometer.phase === 'idle' || chronometer.phase === 'rep_wait') {
     if (!ctx.activeItem) {
-      chronometer.loadPhase('idle', 30, false);
+      chronometer.loadPhase('idle', state.session.customHoldSec ?? 30, false);
     } else if (ctx.isRepBased) {
       chronometer.loadPhase('rep_wait', 0, false);
     } else {
@@ -1085,23 +1164,36 @@ function syncIdleTimerToActiveExercise() {
 }
 
 function renderChronoSnapshot(snap) {
+  const isStandalone = state.session.timerMode === 'standalone';
   const ctx = getActiveSessionContext();
 
-  // Active exercise banner
-  if (ctx.activeItem && ctx.activeEx) {
+  // Active banner
+  if (isStandalone) {
+    el.timerActiveBannerLabel.textContent = 'STANDALONE INTERVAL MODE';
+    el.timerActiveTitle.textContent = `Interval #${state.timer.standaloneInterval}`;
+    el.timerActiveSub.textContent = `${getStandaloneHoldSec()}s HOLD ↔ ${state.session.setRestSec}s REST · NO WORKOUT TRACKING`;
+  } else if (ctx.activeItem && ctx.activeEx) {
     const displaySetNum = ctx.nextSetIdx !== null ? ctx.nextSetIdx + 1 : ctx.totalSets;
+    el.timerActiveBannerLabel.textContent = `CIRCUIT // ROUND ${ctx.currentRound + 1}`;
     el.timerActiveTitle.textContent = `${String(ctx.activeIdx + 1).padStart(2, '0')} // ${ctx.activeEx.exercise}`;
     el.timerActiveSub.textContent = `SET ${displaySetNum} OF ${ctx.totalSets} · ${ctx.activeItem.target}`;
   } else {
+    el.timerActiveBannerLabel.textContent = 'ACTIVE MOVE // CIRCUIT';
     el.timerActiveTitle.textContent = 'No workout scheduled';
-    el.timerActiveSub.textContent = 'Generate or build a day first';
+    el.timerActiveSub.textContent = 'Generate a workout or switch to Standalone';
   }
 
-  // Hold time override pill
-  el.timerHoldVal.textContent = ctx.isRepBased ? 'REPS' : `${ctx.effectiveHoldSec || 30}s`;
+  // Hold time pill & Auto reset button
+  if (isStandalone) {
+    el.timerHoldVal.textContent = `${getStandaloneHoldSec()}s`;
+    el.btnHoldAuto.hidden = true;
+  } else {
+    el.timerHoldVal.textContent = ctx.isRepBased ? 'REPS' : `${ctx.effectiveHoldSec || 30}s`;
+    el.btnHoldAuto.hidden = state.session.customHoldSec === null;
+  }
 
   // Elapsed session clock
-  el.chronoElapsedDisplay.textContent = `SESSION ${snap.sessionElapsedText}`;
+  el.chronoElapsedDisplay.textContent = `${isStandalone ? 'ELAPSED' : 'SESSION'} ${snap.sessionElapsedText}`;
 
   // Phase styling classes
   el.chronoCard.classList.remove(
@@ -1118,19 +1210,18 @@ function renderChronoSnapshot(snap) {
   if (snap.phase && snap.phase !== 'idle') el.chronoCard.classList.add(`phase-${snap.phase}`);
 
   // Dial readout & ring progress
-  if (snap.phase === 'rep_wait') {
+  if (!isStandalone && snap.phase === 'rep_wait') {
     el.chronoTimeDisplay.textContent = 'REPS';
     el.chronoRingProgress.style.strokeDashoffset = '0';
     el.chronoStatusBadge.textContent = 'REP MODE';
     el.chronoSubAlert.textContent = ctx.activeItem ? ctx.activeItem.target.toUpperCase() : 'PERFORM REPS';
-  } else if (snap.phase === 'complete') {
+  } else if (!isStandalone && snap.phase === 'complete') {
     el.chronoTimeDisplay.textContent = 'DONE';
     el.chronoRingProgress.style.strokeDashoffset = '0';
     el.chronoStatusBadge.textContent = 'COMPLETE';
-    el.chronoSubAlert.textContent = 'ALL SETS FINISHED';
+    el.chronoSubAlert.textContent = 'ALL ROUNDS FINISHED';
   } else {
     el.chronoTimeDisplay.textContent = snap.remainingText;
-    // Countdown ring depletes as phase progresses
     const offset = CHRONO_RING_CIRCUMFERENCE * snap.progress;
     el.chronoRingProgress.style.strokeDashoffset = offset.toFixed(2);
 
@@ -1138,8 +1229,8 @@ function renderChronoSnapshot(snap) {
       idle: 'STANDBY',
       prep: 'GET READY',
       hold: snap.running ? 'HOLD' : 'PAUSED',
-      set_rest: snap.running ? 'SET REST' : 'REST PAUSED',
-      exercise_rest: snap.running ? 'EX. REST' : 'REST PAUSED'
+      set_rest: snap.running ? (isStandalone ? 'REST' : 'MOVE REST') : 'REST PAUSED',
+      exercise_rest: snap.running ? 'ROUND REST' : 'REST PAUSED'
     };
     el.chronoStatusBadge.textContent = badgeMap[snap.phase] || 'STANDBY';
 
@@ -1150,39 +1241,41 @@ function renderChronoSnapshot(snap) {
     } else if (snap.phase === 'hold') {
       el.chronoSubAlert.textContent = 'MAINTAIN TENSION';
     } else if (snap.phase === 'set_rest') {
-      el.chronoSubAlert.textContent = 'RECOVER FOR NEXT SET';
+      el.chronoSubAlert.textContent = isStandalone ? 'RECOVER FOR NEXT INTERVAL' : 'NEXT EXERCISE UP';
     } else if (snap.phase === 'exercise_rest') {
-      el.chronoSubAlert.textContent = 'PREPARE NEXT STATION';
+      el.chronoSubAlert.textContent = 'ROUND COMPLETE · RECOVER';
     } else {
       el.chronoSubAlert.textContent = `HOLD TARGET: ${snap.phaseDurationSec}s`;
     }
   }
 
-  // Rep Finish button visibility
-  const showRepBtn = Boolean(ctx.activeItem) && snap.phase === 'rep_wait';
+  // Rep Finish button visibility (Guided mode only)
+  const showRepBtn = !isStandalone && Boolean(ctx.activeItem) && snap.phase === 'rep_wait';
   el.btnRepFinishSet.hidden = !showRepBtn;
 
-  // Next Up Preview box during Exercise Rest
-  if (snap.phase === 'exercise_rest' && ctx.activeEx) {
+  // Next Up Preview box during Move Rest & Round Rest (Guided mode only)
+  if (!isStandalone && (snap.phase === 'set_rest' || snap.phase === 'exercise_rest') && ctx.activeEx) {
     el.timerNextUpBox.hidden = false;
+    const label = snap.phase === 'exercise_rest' ? `NEXT ROUND (${ctx.currentRound + 1}) // SET UP` : 'NEXT EXERCISE // GET READY';
     el.timerNextUpBox.innerHTML = `
-      <span class="micro-label" style="color:#d6c8ff;">NEXT UP // SET UP EQUIPMENT</span>
+      <span class="micro-label" style="color:${snap.phase === 'exercise_rest' ? '#d6c8ff' : 'var(--teal)'};">${label}</span>
       <div class="timer-nextup-title">${escapeHtml(ctx.activeEx.exercise)}</div>
       <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">GEAR: ${escapeHtml(ctx.activeEx.gearOptions)}</div>
-      <div style="font-size:11.5px; color:#f4dec8; margin-top:2px;"><strong style="color:var(--amber-soft); font-family:var(--font-mono); font-size:9.5px;">ULNAR MOD:</strong> ${escapeHtml(ctx.activeEx.ulnarModification)}</div>
+      <div style="font-size:11.5px; color:var(--ulnar-preview-text, #f4dec8); margin-top:2px;"><strong style="color:var(--amber-soft); font-family:var(--font-mono); font-size:9.5px;">ULNAR MOD:</strong> ${escapeHtml(ctx.activeEx.ulnarModification)}</div>
     `;
   } else {
     el.timerNextUpBox.hidden = true;
   }
 
   // Control enable/disable states
-  const canStart = Boolean(ctx.activeItem) && !snap.running && snap.phase !== 'rep_wait';
+  const canStart = (isStandalone || Boolean(ctx.activeItem)) && !snap.running && snap.phase !== 'rep_wait';
   el.btnChronoStart.disabled = !canStart;
   el.btnChronoStop.disabled = !snap.running;
   el.btnChronoSkip.disabled = snap.phase === 'idle' || snap.phase === 'complete' || snap.phase === 'rep_wait';
 }
 
 function renderChronoAudioState() {
+  const isStandalone = state.session.timerMode === 'standalone';
   beeper.setMuted(state.session.muted);
   el.btnChronoMute.textContent = state.session.muted ? 'Beep: MUTED' : 'Beep: ON';
   el.btnChronoMute.setAttribute('aria-pressed', String(state.session.muted));
@@ -1191,6 +1284,16 @@ function renderChronoAudioState() {
   el.btnPrepToggle.textContent = state.session.prepEnabled ? 'Prep 5s: ON' : 'Prep 5s: OFF';
   el.btnPrepToggle.setAttribute('aria-pressed', String(state.session.prepEnabled));
   el.btnPrepToggle.classList.toggle('btn-primary', state.session.prepEnabled);
+
+  el.timerModeGroup.querySelectorAll('[data-timer-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.timerMode === state.session.timerMode);
+  });
+
+  el.exRestRow.hidden = isStandalone;
+  el.setRestLabel.textContent = isStandalone ? 'Rest Time' : 'Move Rest';
+  el.chronoNoteText.textContent = isStandalone
+    ? 'STANDALONE LOOP: HOLD ↔ REST · DOES NOT ADVANCE WORKOUT'
+    : 'CIRCUIT MODE: CYCLES 1 SET PER EXERCISE · BEEPS FINAL 5s';
 
   el.setRestGroup.querySelectorAll('[data-set-rest]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.setRest) === state.session.setRestSec);
@@ -2382,14 +2485,27 @@ function wireEvents() {
     }
   });
 
-  // Session Tracker & Guided Interval Timer Controls
+  // Session Tracker & Guided/Standalone Interval Timer Controls
+  el.timerModeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-timer-mode]');
+    if (!btn) return;
+    const mode = btn.dataset.timerMode === 'standalone' ? 'standalone' : 'guided';
+    if (state.session.timerMode === mode) return;
+    state.session.timerMode = mode;
+    state.timer.standaloneInterval = 1;
+    chronometer.reset(mode === 'standalone' ? getStandaloneHoldSec() : (getActiveSessionContext().effectiveHoldSec || 30));
+    saveSessionState(state.session);
+    renderChronoAudioState();
+    syncIdleTimerToActiveExercise();
+    showToast(mode === 'standalone' ? 'Standalone timer mode enabled.' : 'Workout Guided circuit mode enabled.');
+  });
+
   el.sessionDaySelector.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-session-day]');
     if (!btn) return;
     state.session.selectedDay = btn.dataset.sessionDay;
     state.timer.activeUid = null;
-    state.timer.holdOverrideSec = null;
-    chronometer.reset(30);
+    chronometer.reset(state.session.customHoldSec ?? 30);
     saveSessionState(state.session);
     renderSessionTab();
   });
@@ -2398,8 +2514,9 @@ function wireEvents() {
     const focusBtn = e.target.closest('[data-focus-timer-uid]');
     if (focusBtn) {
       state.timer.activeUid = focusBtn.dataset.focusTimerUid;
-      state.timer.holdOverrideSec = null;
-      chronometer.loadPhase('idle', 30, false);
+      if (state.session.timerMode === 'guided') {
+        chronometer.loadPhase('idle', getActiveSessionContext().effectiveHoldSec || 30, false);
+      }
       renderSessionTab();
       return;
     }
@@ -2468,14 +2585,27 @@ function wireEvents() {
     const dk = state.session.selectedDay || 'day1';
     state.session.completedSets[dk] = {};
     state.timer.activeUid = null;
-    state.timer.holdOverrideSec = null;
-    chronometer.reset(30);
+    chronometer.reset(state.session.customHoldSec ?? 30);
     persistAll();
     renderSessionTab();
     showToast(`Reset set progression for ${state.weekly[dk].name}.`, 'amber');
   });
 
   el.btnChronoStart.addEventListener('click', () => {
+    const isStandalone = state.session.timerMode === 'standalone';
+    if (isStandalone) {
+      if (chronometer.phase === 'idle' || chronometer.phase === 'complete') {
+        if (state.session.prepEnabled) {
+          chronometer.loadPhase('prep', 5, true);
+        } else {
+          chronometer.loadPhase('hold', getStandaloneHoldSec(), true);
+        }
+      } else {
+        chronometer.start();
+      }
+      return;
+    }
+
     const ctx = getActiveSessionContext();
     if (!ctx.activeItem) return;
 
@@ -2496,9 +2626,10 @@ function wireEvents() {
   el.btnChronoSkip.addEventListener('click', () => chronometer.skipPhase());
 
   el.btnChronoReset.addEventListener('click', () => {
-    state.timer.holdOverrideSec = null;
-    const ctx = getActiveSessionContext();
-    chronometer.reset(ctx.effectiveHoldSec || 30);
+    state.timer.standaloneInterval = 1;
+    const isStandalone = state.session.timerMode === 'standalone';
+    const holdSec = isStandalone ? getStandaloneHoldSec() : (getActiveSessionContext().effectiveHoldSec || 30);
+    chronometer.reset(holdSec);
     syncIdleTimerToActiveExercise();
     showToast('Timer reset.');
   });
@@ -2508,26 +2639,29 @@ function wireEvents() {
     advanceAfterCompletedSet({ skipped: false });
   });
 
-  el.btnHoldMinus.addEventListener('click', () => {
+  const adjustHoldSec = (delta) => {
+    const isStandalone = state.session.timerMode === 'standalone';
     const ctx = getActiveSessionContext();
-    const base = ctx.isRepBased ? 30 : ctx.effectiveHoldSec;
-    state.timer.holdOverrideSec = Math.max(5, base - 5);
+    const base = isStandalone
+      ? getStandaloneHoldSec()
+      : (ctx.isRepBased ? 30 : ctx.effectiveHoldSec);
+    state.session.customHoldSec = Math.min(300, Math.max(5, base + delta));
+    saveSessionState(state.session);
     if (chronometer.phase === 'idle' || chronometer.phase === 'rep_wait') {
-      chronometer.loadPhase('idle', state.timer.holdOverrideSec, false);
+      chronometer.loadPhase('idle', state.session.customHoldSec, false);
     } else {
       chronometer.emitTick();
     }
-  });
+  };
 
-  el.btnHoldPlus.addEventListener('click', () => {
-    const ctx = getActiveSessionContext();
-    const base = ctx.isRepBased ? 25 : ctx.effectiveHoldSec;
-    state.timer.holdOverrideSec = Math.min(300, base + 5);
-    if (chronometer.phase === 'idle' || chronometer.phase === 'rep_wait') {
-      chronometer.loadPhase('idle', state.timer.holdOverrideSec, false);
-    } else {
-      chronometer.emitTick();
-    }
+  el.btnHoldMinus.addEventListener('click', () => adjustHoldSec(-5));
+  el.btnHoldPlus.addEventListener('click', () => adjustHoldSec(5));
+
+  el.btnHoldAuto.addEventListener('click', () => {
+    state.session.customHoldSec = null;
+    saveSessionState(state.session);
+    syncIdleTimerToActiveExercise();
+    showToast('Hold time reset to auto per exercise.');
   });
 
   el.setRestGroup.addEventListener('click', (e) => {
