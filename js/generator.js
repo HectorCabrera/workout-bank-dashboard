@@ -56,36 +56,37 @@ export function matchesFocusMode(ex, focusMode) {
 }
 
 /**
- * Auto-scale sets and hold time / reps based on Tier and Type.
+ * Auto-scale hold time / reps based on Tier and Type while respecting chosen setsPerExercise.
  */
-export function getScaledPrescription(ex, autoScaleByTier = true) {
+export function getScaledPrescription(ex, autoScaleByTier = true, setsPerExercise = 3) {
   const tier = ex.tier || 'Beginner';
   const cls = classifyType(ex.type);
   const nameLower = String(ex.exercise || '').toLowerCase();
   const isFlow = /\b(crawl|walk|step|march)\b/.test(nameLower);
+  const sets = Math.min(10, Math.max(1, parseInt(setsPerExercise, 10) || 3));
 
   if (!autoScaleByTier) {
-    if (isFlow) return { sets: 3, target: '30s flow / 8 steps' };
-    if (cls.kind === 'animalistic') return { sets: 3, target: '6–8 controlled reps' };
-    return { sets: 3, target: '30s hold' };
+    if (isFlow) return { sets, target: '30s flow / 8 steps' };
+    if (cls.kind === 'animalistic') return { sets, target: '6–8 controlled reps' };
+    return { sets, target: '30s hold' };
   }
 
   if (tier === 'Complex') {
-    if (isFlow) return { sets: 4, target: '45s flow / 12 steps' };
-    if (cls.kind === 'animalistic') return { sets: 4, target: '10–12 controlled reps' };
-    return { sets: 4, target: '45s hold' };
+    if (isFlow) return { sets, target: '45s flow / 12 steps' };
+    if (cls.kind === 'animalistic') return { sets, target: '10–12 controlled reps' };
+    return { sets, target: '45s hold' };
   }
 
   if (tier === 'Intermediate') {
-    if (isFlow) return { sets: 3, target: '40s flow / 10 steps' };
-    if (cls.kind === 'animalistic') return { sets: 3, target: '8–10 controlled reps' };
-    return { sets: 3, target: '40s hold' };
+    if (isFlow) return { sets, target: '40s flow / 10 steps' };
+    if (cls.kind === 'animalistic') return { sets, target: '8–10 controlled reps' };
+    return { sets, target: '40s hold' };
   }
 
   // Beginner
-  if (isFlow) return { sets: 3, target: '30s flow / 8 steps' };
-  if (cls.kind === 'animalistic') return { sets: 3, target: '6–8 controlled reps' };
-  return { sets: 3, target: '30s hold' };
+  if (isFlow) return { sets, target: '30s flow / 8 steps' };
+  if (cls.kind === 'animalistic') return { sets, target: '6–8 controlled reps' };
+  return { sets, target: '30s hold' };
 }
 
 /**
@@ -119,6 +120,7 @@ export function generateWeeklyPlan({
   dayKeys = ['day1', 'day2', 'day3'],
   focusMode = 'full_body',
   perDay = 5,
+  setsPerExercise = 3,
   mixBias = 'balanced',
   autoScaleByTier = true,
   selectedGear = null
@@ -221,7 +223,7 @@ export function generateWeeklyPlan({
 
       const reg = classifyBodyRegion(bestEx);
       const cls = classifyType(bestEx.type);
-      const rx = getScaledPrescription(bestEx, autoScaleByTier);
+      const rx = getScaledPrescription(bestEx, autoScaleByTier, setsPerExercise);
 
       chosen.push({
         uid: `sched-${dayKey}-${Date.now()}-${slot}-${Math.random().toString(36).slice(2, 6)}`,

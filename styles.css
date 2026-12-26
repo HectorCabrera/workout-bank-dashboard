@@ -2619,7 +2619,12 @@ textarea.input-field {
   width: 112px;
 }
 
-.week-days-switch .gen-seg-btn {
+.session-sets-switch {
+  width: 152px;
+}
+
+.week-days-switch .gen-seg-btn,
+.session-sets-switch .gen-seg-btn {
   padding: 4px 6px;
   font-size: 10.5px;
 }

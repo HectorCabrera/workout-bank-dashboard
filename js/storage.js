@@ -22,6 +22,7 @@ export function createDefaultUnlockedTiers() {
 export function createDefaultWeekly() {
   return {
     daysPerWeek: 3,
+    defaultSets: 3,
     day1: { id: 'day1', code: 'DAY 01', name: 'Day 1', items: [] },
     day2: { id: 'day2', code: 'DAY 02', name: 'Day 2', items: [] },
     day3: { id: 'day3', code: 'DAY 03', name: 'Day 3', items: [] },
@@ -102,7 +103,9 @@ export function loadWeekly() {
   const defaults = createDefaultWeekly();
   if (!data || typeof data !== 'object') return defaults;
   const dpw = [3, 4, 5].includes(Number(data.daysPerWeek)) ? Number(data.daysPerWeek) : 3;
-  const out = { daysPerWeek: dpw };
+  const rawDefSets = Number(data.defaultSets);
+  const defaultSets = Number.isInteger(rawDefSets) && rawDefSets >= 1 && rawDefSets <= 10 ? rawDefSets : 3;
+  const out = { daysPerWeek: dpw, defaultSets };
   for (const dk of ALL_DAY_KEYS) {
     out[dk] = {
       ...defaults[dk],

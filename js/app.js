@@ -80,6 +80,7 @@ const state = {
   generator: {
     focusMode: 'full_body',
     perDay: 5,
+    setsPerExercise: 3,
     mixBias: 'balanced',
     autoScaleByTier: true,
     selectedGear: new Set()
@@ -167,6 +168,7 @@ const el = {
   // Session Tracker & Chronometer
   sessionPane: document.getElementById('sessionPane'),
   sessionProgressChip: document.getElementById('sessionProgressChip'),
+  sessionSetsSwitch: document.getElementById('sessionSetsSwitch'),
   sessionDaySelector: document.getElementById('sessionDaySelector'),
   sessionSelectedDayLabel: document.getElementById('sessionSelectedDayLabel'),
   sessionPctLabel: document.getElementById('sessionPctLabel'),
@@ -207,6 +209,7 @@ const el = {
   generatorModal: document.getElementById('generatorModal'),
   genFocusOptions: document.getElementById('genFocusOptions'),
   genPerDayGroup: document.getElementById('genPerDayGroup'),
+  genSetsGroup: document.getElementById('genSetsGroup'),
   genMixGroup: document.getElementById('genMixGroup'),
   genGearChips: document.getElementById('genGearChips'),
   btnGenAllGear: document.getElementById('btnGenAllGear'),
@@ -1341,6 +1344,16 @@ function renderSessionTab() {
     `;
   }).join('');
 
+  // Highlight active Sets selector (uniform set count across active day, or defaultSets)
+  const validForSets = activeDay.items.filter((i) => Boolean(getExerciseById(i.exerciseId)));
+  const uniformSets =
+    validForSets.length > 0 && validForSets.every((i) => Number(i.sets) === Number(validForSets[0].sets))
+      ? Number(validForSets[0].sets)
+      : (validForSets.length === 0 ? (state.weekly.defaultSets || 3) : null);
+  el.sessionSetsSwitch.querySelectorAll('[data-session-sets]').forEach((btn) => {
+    btn.classList.toggle('active', uniformSets !== null && Number(btn.dataset.sessionSets) === uniformSets);
+  });
+
   // 2. Session Progress Header & Bar
   el.sessionProgressChip.textContent = `${activeStats.doneSets} / ${activeStats.totalSets} SETS`;
   el.sessionSelectedDayLabel.textContent = `${activeDay.code} // ${activeDay.name.toUpperCase()} — ${activeStats.doneExercises}/${activeStats.totalExercises} EXERCISES DONE`;
@@ -1689,7 +1702,7 @@ function addExerciseToDay(dayKey, exerciseId, insertIdx = null) {
   const entry = {
     uid: `sched-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     exerciseId: ex.id,
-    sets: 3,
+    sets: state.weekly.defaultSets || 3,
     target: defaultTargetForExercise(ex)
   };
 
@@ -1767,6 +1780,11 @@ function renderGeneratorModal() {
     btn.classList.toggle('active', Number(btn.dataset.genPerday) === state.generator.perDay);
   });
 
+  // Sync Sets Per Exercise buttons
+  el.genSetsGroup.querySelectorAll('[data-gen-sets]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.genSets) === state.generator.setsPerExercise);
+  });
+
   // Sync Mix buttons
   el.genMixGroup.querySelectorAll('[data-gen-mix]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.genMix === state.generator.mixBias);
@@ -1810,8 +1828,9 @@ function renderGeneratorModal() {
 }
 
 function openGeneratorModal() {
-  // Pre-sync with any active Gear filter from Bank Explorer
+  // Pre-sync with any active Gear filter from Bank Explorer and preferred defaultSets
   state.generator.selectedGear = new Set(state.filters.gear);
+  state.generator.setsPerExercise = Math.min(5, Math.max(1, state.weekly.defaultSets || 3));
   renderGeneratorModal();
   openModal(el.generatorModal);
 }
@@ -1824,6 +1843,7 @@ function runDynamicGenerator() {
     dayKeys: activeDayKeys,
     focusMode: state.generator.focusMode,
     perDay: state.generator.perDay,
+    setsPerExercise: state.generator.setsPerExercise,
     mixBias: state.generator.mixBias,
     autoScaleByTier: state.generator.autoScaleByTier,
     selectedGear: state.generator.selectedGear
@@ -1834,6 +1854,7 @@ function runDynamicGenerator() {
     return;
   }
 
+  state.weekly.defaultSets = state.generator.setsPerExercise;
   activeDayKeys.forEach((dk) => {
     state.weekly[dk].items = res.days[dk];
     state.session.completedSets[dk] = {};
@@ -1843,7 +1864,7 @@ function runDynamicGenerator() {
   closeModal(el.generatorModal);
   renderAll();
   const focusLabel = FOCUS_MODES[state.generator.focusMode]?.label || 'Full Body';
-  showToast(`Generated ${activeDayKeys.length}-day ${focusLabel} week (${res.perDayActual} moves/day).`);
+  showToast(`Generated ${activeDayKeys.length}-day ${focusLabel} week (${res.perDayActual} moves/day · ${state.generator.setsPerExercise} sets).`);
 }
 
 // ============================================================================
@@ -2334,6 +2355,13 @@ function wireEvents() {
     renderGeneratorModal();
   });
 
+  el.genSetsGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-gen-sets]');
+    if (!btn) return;
+    state.generator.setsPerExercise = Number(btn.dataset.genSets);
+    renderGeneratorModal();
+  });
+
   el.genMixGroup.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-gen-mix]');
     if (!btn) return;
@@ -2483,6 +2511,29 @@ function wireEvents() {
     if (e.key === 'Escape') {
       [el.exerciseModal, el.importModal, el.systemModal, el.generatorModal].forEach(closeModal);
     }
+  });
+
+  // Session Sets Selector (applies chosen set count to all exercises in active day + sets defaultSets)
+  el.sessionSetsSwitch.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-session-sets]');
+    if (!btn) return;
+    const nextSets = Math.min(10, Math.max(1, Number(btn.dataset.sessionSets) || 3));
+    const dk = state.session.selectedDay || 'day1';
+    state.weekly.defaultSets = nextSets;
+    state.weekly[dk].items.forEach((item) => {
+      item.sets = nextSets;
+      // Trim completed set indices beyond new set count while preserving valid ones
+      const done = state.session.completedSets?.[dk]?.[item.uid];
+      if (Array.isArray(done)) {
+        state.session.completedSets[dk][item.uid] = done.filter((idx) => idx < nextSets);
+      }
+    });
+    syncTodayTrackerFromSession(dk);
+    persistAll();
+    renderWeeklyBoard();
+    renderSessionTab();
+    renderTrackerTab();
+    showToast(`Set target updated to ${nextSets} set${nextSets === 1 ? '' : 's'} per exercise.`);
   });
 
   // Session Tracker & Guided/Standalone Interval Timer Controls
